@@ -1,0 +1,27 @@
+# macOS metadata
+.DS_Store
+
+# Node.js and build output
+node_modules/
+.npm-cache/
+dist/
+bundle/
+coverage/
+release-assets/
+*.log
+npm-debug.log*
+
+# Local work areas and operational artifacts
+workplace/*
+!workplace/.gitkeep
+
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+
+# Local Codex skill deployment
+.codex/skills/
+
+# Local VS Code MCP configuration
+.vscode/mcp.json

@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "miku-confluence export manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "createdAt",
+    "complete",
+    "api",
+    "rootPageId",
+    "scope",
+    "limits",
+    "paths",
+    "counts",
+    "diagnostics"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "miku-confluence.export/v1"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["product", "version", "openApiVersion", "openApiSha256"],
+      "properties": {
+        "product": {
+          "const": "Confluence Cloud"
+        },
+        "version": {
+          "const": "v2"
+        },
+        "openApiVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "openApiSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "rootPageId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rootIncluded", "edgeType", "maxDepth", "includeAttachments"],
+      "properties": {
+        "rootIncluded": {
+          "const": true
+        },
+        "edgeType": {
+          "const": "page-to-page"
+        },
+        "maxDepth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "includeAttachments": {
+          "type": "boolean"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxPages",
+        "maxAttachments",
+        "maxAttachmentBytes",
+        "maxTotalAttachmentBytes",
+        "maxApiRequests",
+        "maxCollectionPages",
+        "requestTimeoutMs",
+        "downloadTimeoutMs"
+      ],
+      "properties": {
+        "maxPages": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "maxAttachments": { "type": "integer", "minimum": 1, "maximum": 50000 },
+        "maxAttachmentBytes": { "type": "integer", "minimum": 1, "maximum": 1073741824 },
+        "maxTotalAttachmentBytes": { "type": "integer", "minimum": 1, "maximum": 10737418240 },
+        "maxApiRequests": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "maxCollectionPages": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "requestTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000 },
+        "downloadTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 1800000 }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tree", "pages"],
+      "properties": {
+        "tree": { "const": "tree.json" },
+        "pages": { "const": "pages" }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pagesDiscovered",
+        "pagesWritten",
+        "pagesFailed",
+        "nonPageChildrenObserved",
+        "attachmentsDiscovered",
+        "attachmentsWritten",
+        "attachmentsFailed",
+        "attachmentBytesWritten",
+        "apiRequests"
+      ],
+      "properties": {
+        "pagesDiscovered": { "type": "integer", "minimum": 0 },
+        "pagesWritten": { "type": "integer", "minimum": 0 },
+        "pagesFailed": { "type": "integer", "minimum": 0 },
+        "nonPageChildrenObserved": { "type": "integer", "minimum": 0 },
+        "attachmentsDiscovered": { "type": "integer", "minimum": 0 },
+        "attachmentsWritten": { "type": "integer", "minimum": 0 },
+        "attachmentsFailed": { "type": "integer", "minimum": 0 },
+        "attachmentBytesWritten": { "type": "integer", "minimum": 0 },
+        "apiRequests": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "items"],
+      "properties": {
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["info", "warning", "error"],
+          "properties": {
+            "info": { "type": "integer", "minimum": 0 },
+            "warning": { "type": "integer", "minimum": 0 },
+            "error": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "diagnostic.schema.json"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "miku-confluence",
+  "version": "0.2.0",
+  "description": "Confluence Cloud REST API v2 CLI with faithful operations and safe workflows.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "miku-confluence": "./dist/cli.js"
+  },
+  "exports": {
+    ".": "./dist/runtime.js"
+  },
+  "types": "./dist/runtime.d.ts",
+  "files": [
+    "dist/",
+    "bundle/",
+    "scripts/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "typecheck": "tsc --noEmit",
+    "build:js": "tsc -p tsconfig.json",
+    "build:cli-bundle": "node scripts/build-cli-bundle.mjs",
+    "build": "npm run clean && npm run build:js && npm run build:cli-bundle",
+    "test": "npm run typecheck && vitest run",
+    "cli": "node dist/cli.js",
+    "smoke:cli": "node scripts/cli-smoke.mjs",
+    "smoke:runtime": "node scripts/runtime-smoke.mjs",
+    "update:openapi": "node scripts/update-confluence-openapi.mjs",
+    "check:openapi": "node scripts/update-confluence-openapi.mjs --check",
+    "pack:check": "node scripts/pack-check.mjs",
+    "archive:source": "node scripts/create-source-archive.mjs"
+  },
+  "dependencies": {
+    "lossless-json": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.6.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.5"
+  }
+}

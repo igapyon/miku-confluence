@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "miku-confluence.tree/v1",
+  "rootPageId": "100",
+  "traversal": "breadth-first",
+  "ordering": "childPosition-null-last-then-pageId",
+  "nodes": [
+    {
+      "pageId": "100",
+      "sourceParentPageId": null,
+      "traversalParentPageId": null,
+      "depth": 0,
+      "childPosition": null,
+      "traversalIndex": 0,
+      "artifactStatus": "written",
+      "artifactPath": "pages/100",
+      "children": []
+    }
+  ]
+}

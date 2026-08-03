@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "miku-confluence page tree v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "rootPageId", "traversal", "ordering", "nodes"],
+  "properties": {
+    "schemaVersion": {
+      "const": "miku-confluence.tree/v1"
+    },
+    "rootPageId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "traversal": {
+      "const": "breadth-first"
+    },
+    "ordering": {
+      "const": "childPosition-null-last-then-pageId"
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pageId",
+          "sourceParentPageId",
+          "traversalParentPageId",
+          "depth",
+          "childPosition",
+          "traversalIndex",
+          "artifactStatus",
+          "children"
+        ],
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "sourceParentPageId": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9]+$"
+          },
+          "traversalParentPageId": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9]+$"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "childPosition": {
+            "type": ["integer", "null"]
+          },
+          "traversalIndex": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "artifactStatus": {
+            "enum": ["written", "failed"]
+          },
+          "artifactPath": {
+            "type": "string",
+            "pattern": "^pages/[0-9]+$"
+          },
+          "children": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "artifactStatus": { "const": "written" }
+              },
+              "required": ["artifactStatus"]
+            },
+            "then": {
+              "required": ["artifactPath"]
+            },
+            "else": {
+              "not": {
+                "required": ["artifactPath"]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
