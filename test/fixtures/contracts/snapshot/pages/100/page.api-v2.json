@@ -1,0 +1,29 @@
+{
+  "id": "100",
+  "status": "current",
+  "title": "Root page",
+  "spaceId": "10",
+  "parentId": null,
+  "parentType": "page",
+  "position": 0,
+  "authorId": "account-example",
+  "ownerId": "account-example",
+  "lastOwnerId": null,
+  "createdAt": "2026-08-03T00:00:00.000Z",
+  "version": {
+    "createdAt": "2026-08-03T00:00:00.000Z",
+    "message": "Initial version",
+    "number": 1,
+    "minorEdit": false,
+    "authorId": "account-example"
+  },
+  "body": {
+    "storage": {
+      "representation": "storage",
+      "value": "<p>Hello &amp; welcome.</p>\n"
+    }
+  },
+  "_links": {
+    "webui": "/spaces/EX/pages/100/Root+page"
+  }
+}

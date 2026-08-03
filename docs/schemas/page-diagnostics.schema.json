@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "miku-confluence page diagnostics v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "pageId", "items"],
+  "properties": {
+    "schemaVersion": {
+      "const": "miku-confluence.page-diagnostics/v1"
+    },
+    "pageId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "diagnostic.schema.json"
+      }
+    }
+  }
+}

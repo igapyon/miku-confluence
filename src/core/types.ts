@@ -1,0 +1,158 @@
+export type JsonPrimitive = boolean | null | number | string;
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+export type JsonArray = readonly JsonValue[];
+export interface JsonObject {
+  readonly [key: string]: JsonValue;
+}
+
+export type Coverage = "excluded" | "implemented" | "planned";
+export type MutationClass = "create" | "delete" | "read" | "update";
+export type OperationKind = "api" | "workflow";
+export type Permission = "CREATE" | "DELETE" | "READ" | "UPDATE";
+
+export interface OpenApiSource {
+  readonly infoVersion: string;
+  readonly openApiVersion: string;
+  readonly retrievedAt: string;
+  readonly serverTemplate: string;
+  readonly sha256: string;
+  readonly url: string;
+}
+
+export interface ApiParameterMetadata {
+  readonly effectiveSchema: JsonObject;
+  readonly location: "path" | "query";
+  readonly name: string;
+  readonly required: boolean;
+  readonly sourceSchema: JsonObject;
+}
+
+export interface ApiOperationMetadata {
+  readonly deprecated: boolean;
+  readonly experimental: boolean;
+  readonly method: "GET" | "POST" | "PUT" | "DELETE";
+  readonly operationId: string;
+  readonly operationName: string;
+  readonly parameters: readonly ApiParameterMetadata[];
+  readonly pathTemplate: string;
+  readonly scopes: readonly string[];
+  readonly summary: string;
+}
+
+export interface OperationPolicy {
+  readonly coverage: Coverage;
+  readonly description?: string;
+  readonly exclusionReason?: string;
+  readonly mutationClass: MutationClass;
+  readonly requiredPermission: Permission;
+  readonly requiresConfirmation: boolean;
+  readonly safeResponseHeaders: readonly string[];
+  readonly supportsDryRun: boolean;
+}
+
+export interface WorkflowDefinition {
+  readonly description: string;
+  readonly inputSchema: JsonObject;
+  readonly name: string;
+}
+
+export interface CatalogEntry {
+  readonly api?: {
+    readonly deprecated: boolean;
+    readonly experimental: boolean;
+    readonly method: string;
+    readonly operationId: string;
+    readonly pathTemplate: string;
+    readonly scopes: readonly string[];
+  };
+  readonly coverage: Coverage;
+  readonly description: string;
+  readonly executable: boolean;
+  readonly exclusionReason?: string;
+  readonly inputSchema: JsonObject;
+  readonly kind: OperationKind;
+  readonly mutationClass: MutationClass;
+  readonly name: string;
+  readonly requiredPermission: Permission;
+  readonly requiresConfirmation: boolean;
+  readonly safeResponseHeaders: readonly string[];
+  readonly sourceParameters?: readonly ApiParameterMetadata[];
+  readonly supportsDryRun: boolean;
+}
+
+export interface Diagnostic {
+  readonly attachmentId?: string;
+  readonly code: string;
+  readonly httpStatus?: number;
+  readonly message: string;
+  readonly operation?: string;
+  readonly pageId?: string;
+  readonly path?: string;
+  readonly retryable?: boolean;
+  readonly severity: "error" | "info" | "warning";
+}
+
+export interface ApiResponseEnvelope {
+  readonly body: unknown;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly status: number;
+}
+
+export interface ApiExecutionEnvelope {
+  readonly api: {
+    readonly method: string;
+    readonly operationId: string;
+    readonly pathTemplate: string;
+    readonly version: "v2";
+  };
+  readonly diagnostics: readonly Diagnostic[];
+  readonly kind: "api";
+  readonly operation: string;
+  readonly response?: ApiResponseEnvelope;
+  readonly schemaVersion: 1;
+  readonly success: boolean;
+}
+
+export interface OperationFailureEnvelope {
+  readonly diagnostics: readonly Diagnostic[];
+  readonly kind: OperationKind;
+  readonly operation: string;
+  readonly schemaVersion: 1;
+  readonly success: false;
+}
+
+export interface SnapshotCounts {
+  readonly apiRequests: number;
+  readonly attachmentBytesWritten: number;
+  readonly attachmentsDiscovered: number;
+  readonly attachmentsFailed: number;
+  readonly attachmentsWritten: number;
+  readonly nonPageChildrenObserved: number;
+  readonly pagesDiscovered: number;
+  readonly pagesFailed: number;
+  readonly pagesWritten: number;
+}
+
+export interface ExportSubtreeResult {
+  readonly complete: boolean;
+  readonly counts: SnapshotCounts;
+  readonly outputDirectory: string;
+  readonly rootPageId: string;
+}
+
+export interface WorkflowExecutionEnvelope {
+  readonly diagnostics: readonly Diagnostic[];
+  readonly dryRun?: true;
+  readonly kind: "workflow";
+  readonly operation: "page.export-subtree";
+  readonly plan?: {
+    readonly artifacts: readonly string[];
+    readonly includeAttachments: boolean;
+    readonly maxDepth: number;
+    readonly outputDirectory: string;
+    readonly rootPageId: string;
+  };
+  readonly result?: ExportSubtreeResult;
+  readonly schemaVersion: 1;
+  readonly success: boolean;
+}

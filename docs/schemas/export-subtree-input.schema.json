@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "page.export-subtree input v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rootPageId", "outputDirectory"],
+  "properties": {
+    "rootPageId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "outputDirectory": {
+      "type": "string",
+      "minLength": 1
+    },
+    "maxDepth": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 100
+    },
+    "includeAttachments": {
+      "type": "boolean",
+      "default": false
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxPages": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 1000
+        },
+        "maxAttachments": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50000,
+          "default": 5000
+        },
+        "maxAttachmentBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824,
+          "default": 104857600
+        },
+        "maxTotalAttachmentBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10737418240,
+          "default": 1073741824
+        },
+        "maxApiRequests": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "default": 10000
+        },
+        "maxCollectionPages": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 1000
+        },
+        "requestTimeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300000,
+          "default": 30000
+        },
+        "downloadTimeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1800000,
+          "default": 120000
+        }
+      }
+    }
+  }
+}
