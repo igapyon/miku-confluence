@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/page-apply-markdown-update-input.schema.json",
+  "title": "page.apply-markdown-update input v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["planDirectory", "expectedPlanDigest", "attemptDirectory"],
+  "properties": {
+    "planDirectory": { "type": "string", "minLength": 1 },
+    "expectedPlanDigest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "attemptDirectory": { "type": "string", "minLength": 1 }
+  }
+}

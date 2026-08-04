@@ -1,8 +1,7 @@
 # Atlassian API Token Setup
 
 This guide explains how to create the Atlassian API token used by the current
-`miku-confluence` read-only CLI and place it in the local execution
-environment.
+`miku-confluence` CLI and place it in the local execution environment.
 
 ## Which token to create
 
@@ -19,7 +18,7 @@ token with scopes** for the current CLI.
 
 1. Open [Atlassian API token management](https://id.atlassian.com/manage-profile/security/api-tokens) and sign in with the account that can view the target Confluence page.
 2. Select **Create API token** (not the scoped-token option).
-3. Give it a purpose-specific name, such as `miku-confluence-readonly`.
+3. Give it a purpose-specific name, such as `miku-confluence-local`.
 4. Select an expiration date appropriate to the test or maintenance period.
 5. Create the token and copy it immediately.
 
@@ -59,9 +58,12 @@ contains a secret after you fill it in.
 
 ## Use and revoke it
 
-The current CLI is locally restricted to `READ` by default and only implements
-read-only operations. Confluence also enforces the viewing permissions of the
-Atlassian account associated with the token.
+The current CLI is locally restricted to `READ` by default. Its optional
+`CREATE` and `UPDATE` workflows require both an explicit local permission and
+`--confirm-destructive`; use [Live Write Runbook](live-write-runbook.md) only
+with an operator-designated scratch page or dedicated space. Confluence also
+enforces the site permissions of the Atlassian account associated with the
+token.
 
 When the disposable test or local work is finished, remove the shell values:
 
@@ -80,3 +82,4 @@ undone; create a replacement token if the CLI needs to connect again.
 - [Manage API tokens for your Atlassian account](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/)
 - [Confluence Cloud Basic authentication for REST APIs](https://developer.atlassian.com/cloud/confluence/basic-auth-for-rest-apis/)
 - [Live Read-only Export Guide](live-readonly-export.md)
+- [Live Write Runbook](live-write-runbook.md)

@@ -292,6 +292,47 @@ Markdownだけを読み、atomicな新規output directoryへplanとreview artifa
 使用しない。next phaseの`api.v2.updatePage`はfake transportでmutation permissionと
 confirmationを先に固め、実際のapplyはその後のPhase 18まで分離する。
 
+## 2026-08-04: Phase 17のupdatePageはguarded API operationに留める
+
+理由:
+Confluence Page更新のrequest body、permission、confirmation、transport failureを
+Markdown planの妥当性や再取得処理と同時に導入すると、安全境界と原因を分離して
+検証できないため。
+
+影響:
+`api.v2.updatePage` は公式OpenAPIのJSON request bodyを生成metadataから検証し、
+`UPDATE` permissionと`--confirm-destructive`を要求して一回だけPUTする。dry-runは
+candidate bodyを出力せずnetworkへ接続しない。retry、merge、plan読込み、再取得、
+postconditionは実装せず、Phase 18の`page.apply-markdown-update`だけがそれらを合成する。
+
+## 2026-08-04: applyはplan digest確認とpre/postcondition readを一つのWorkflowに閉じる
+
+理由:
+prepare後のpage versionまたはStorage XMLが変化した場合に古いcandidateを送ること、
+またはPUT成功応答だけでサーバー側の最終表現を正しいと扱うことを避けるため。
+
+影響:
+`page.apply-markdown-update` は利用者が明示したexact plan digestと全artifact digestを
+credential解決前に検証する。eligible updateだけが`UPDATE`と
+`--confirm-destructive`の下でprecondition GET、one PUT、postcondition GETを行う。
+`no-op`はrequest count 0、競合はPUT前に停止し、PUT後の差異または不確定失敗は
+attempt artifactを残して`unresolved`とする。retry、merge、working Markdown上書きはしない。
+
+## 2026-08-04: 新規Page作成はchild-pageのimmutable planとpost-POST再取得に限定する
+
+理由:
+Confluenceの新規Page作成でspace、親page、title、本文のどれかをapply時に差し替えると、
+利用者がreviewした対象と異なる場所へ内容を作成しうる。root-level作成の既定も呼出し側に
+とって意図が判別しづらいためである。
+
+影響:
+`api.v2.createPage`は公式`POST /pages`を一回だけ実行する`CREATE` guarded operationと
+し、`page.prepare-markdown-create`はdecimal space ID、parent page ID、title、Storage候補を
+digest-bound immutable planへ固定する。`page.apply-markdown-create`はexact plan/artifact
+digest確認後に一回だけPOSTし、返されたpage IDをStorage XMLで再取得する。タイトルまたは
+構造同値性が一致しない場合、またはPOST結果が不確定な場合はretry/mergeせずattemptを
+`unresolved`で保存する。root-level createとworking Markdown上書きは対象外とする。
+
 ## Harness Operations Decisions
 
 - まだありません。

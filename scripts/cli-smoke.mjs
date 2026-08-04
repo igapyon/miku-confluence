@@ -32,6 +32,7 @@ for (const operationName of [
   "api.v2.getSpaces",
   "api.v2.getSpaceById",
   "api.v2.getSpaceLabels",
+  "api.v2.createPage",
 ]) {
   if (!output.operations.some((operation) => operation.name === operationName && operation.executable === true)) {
     throw new Error(`CLI smoke did not expose the implemented API operation ${operationName}.`);
@@ -43,13 +44,41 @@ if (!output.operations.some((operation) => operation.name === "page.export-subtr
 if (!output.operations.some((operation) => operation.name === "page.prepare-markdown-update" && operation.executable === true)) {
   throw new Error("CLI smoke did not expose the offline Markdown prepare workflow.");
 }
+if (!output.operations.some((operation) => operation.name === "page.inspect-markdown-preservation" && operation.executable === true && operation.requiredPermission === "READ")) {
+  throw new Error("CLI smoke did not expose the local Markdown preservation inspection workflow.");
+}
+if (!output.operations.some((operation) => operation.name === "page.apply-markdown-update" && operation.executable === true && operation.requiredPermission === "UPDATE")) {
+  throw new Error("CLI smoke did not expose the guarded Markdown apply workflow.");
+}
+if (!output.operations.some((operation) => operation.name === "page.prepare-markdown-create" && operation.executable === true)) {
+  throw new Error("CLI smoke did not expose the Markdown create prepare workflow.");
+}
+if (!output.operations.some((operation) => operation.name === "page.apply-markdown-create" && operation.executable === true && operation.requiredPermission === "CREATE")) {
+  throw new Error("CLI smoke did not expose the guarded Markdown create workflow.");
+}
 if (!output.operations.some((operation) => operation.name === "snapshot.export-markdown" && operation.executable === true)) {
   throw new Error("CLI smoke did not expose the Markdown export workflow.");
+}
+if (!output.operations.some((operation) => operation.name === "snapshot.prepare-import" && operation.executable === true && operation.requiredPermission === "READ")) {
+  throw new Error("CLI smoke did not expose the snapshot import prepare workflow.");
+}
+if (!output.operations.some((operation) => operation.name === "snapshot.apply-import" && operation.executable === true && operation.requiredPermission === "CREATE")) {
+  throw new Error("CLI smoke did not expose the guarded snapshot import apply workflow.");
 }
 
 const apiDryRun = JSON.parse(run(["call", "api.v2.getPageById", "--dry-run"], '{"path":{"id":"100"},"query":{"body-format":"storage"}}').stdout);
 if (apiDryRun.success !== true || apiDryRun.dryRun !== true || apiDryRun.request?.relativePath !== "/wiki/api/v2/pages/100?body-format=storage") {
   throw new Error("CLI bundle API dry-run contract failed.");
+}
+
+const updateDryRun = JSON.parse(run(["call", "api.v2.updatePage", "--allow", "UPDATE", "--dry-run"], '{"path":{"id":"100"},"body":{"id":"100","status":"current","title":"Smoke update","body":{"representation":"storage","value":"<p>candidate</p>"},"version":{"number":2}}}').stdout);
+if (updateDryRun.success !== true || updateDryRun.dryRun !== true || updateDryRun.request?.method !== "PUT" || updateDryRun.request?.requestBody?.contentType !== "application/json" || JSON.stringify(updateDryRun).includes("<p>candidate</p>")) {
+  throw new Error("CLI bundle update-page dry-run contract failed.");
+}
+
+const createDryRun = JSON.parse(run(["call", "api.v2.createPage", "--allow", "CREATE", "--dry-run"], '{"body":{"spaceId":"456","parentId":"100","status":"current","title":"Smoke create","body":{"representation":"storage","value":"<p>candidate</p>"}}}').stdout);
+if (createDryRun.success !== true || createDryRun.dryRun !== true || createDryRun.request?.method !== "POST" || createDryRun.request?.requestBody?.contentType !== "application/json" || JSON.stringify(createDryRun).includes("<p>candidate</p>")) {
+  throw new Error("CLI bundle create-page dry-run contract failed.");
 }
 
 const spacesDryRun = JSON.parse(run(["call", "api.v2.getSpaces", "--dry-run"], '{"query":{"ids":["10"],"limit":1}}').stdout);
@@ -102,9 +131,44 @@ if (prepareDryRun.success !== true || prepareDryRun.dryRun !== true || prepareDr
   throw new Error("CLI bundle Markdown prepare workflow dry-run contract failed.");
 }
 
+const preservingPrepareDryRun = JSON.parse(run(["call", "page.prepare-markdown-update", "--dry-run"], '{"snapshotDirectory":"workplace/smoke-export","pageId":"100","workingMarkdownPath":"workplace/working.md","preservationProfile":"miku-confluence.markdown-preservation/v1","outputDirectory":"workplace/smoke-preserving-plan"}').stdout);
+if (preservingPrepareDryRun.success !== true || preservingPrepareDryRun.dryRun !== true || preservingPrepareDryRun.plan?.outputDirectory !== "workplace/smoke-preserving-plan" || !preservingPrepareDryRun.plan?.artifacts?.includes("artifacts/candidate-preservation.json")) {
+  throw new Error("CLI bundle preserving Markdown prepare dry-run contract failed.");
+}
+
+const preservationDryRun = JSON.parse(run(["call", "page.inspect-markdown-preservation", "--allow", "READ", "--dry-run"], '{"snapshotDirectory":"workplace/smoke-export","pageId":"100","workingMarkdownPath":"workplace/working.md","preservationProfile":"miku-confluence.markdown-preservation/v1","outputDirectory":"workplace/smoke-preservation"}').stdout);
+if (preservationDryRun.success !== true || preservationDryRun.dryRun !== true || preservationDryRun.plan?.outputDirectory !== "workplace/smoke-preservation") {
+  throw new Error("CLI bundle Markdown preservation inspection dry-run contract failed.");
+}
+
+const applyDryRun = JSON.parse(run(["call", "page.apply-markdown-update", "--allow", "UPDATE", "--dry-run"], '{"planDirectory":"workplace/smoke-plan","expectedPlanDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attemptDirectory":"workplace/smoke-attempt"}').stdout);
+if (applyDryRun.success !== true || applyDryRun.dryRun !== true || applyDryRun.plan?.expectedPlanDigest !== "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" || applyDryRun.plan?.outputDirectory !== "workplace/smoke-attempt") {
+  throw new Error("CLI bundle Markdown apply workflow dry-run contract failed.");
+}
+
+const prepareCreateDryRun = JSON.parse(run(["call", "page.prepare-markdown-create", "--dry-run"], '{"spaceId":"456","parentPageId":"100","title":"Smoke create","workingMarkdownPath":"workplace/working.md","outputDirectory":"workplace/smoke-create-plan"}').stdout);
+if (prepareCreateDryRun.success !== true || prepareCreateDryRun.dryRun !== true || prepareCreateDryRun.plan?.outputDirectory !== "workplace/smoke-create-plan") {
+  throw new Error("CLI bundle Markdown create prepare workflow dry-run contract failed.");
+}
+
+const applyCreateDryRun = JSON.parse(run(["call", "page.apply-markdown-create", "--allow", "CREATE", "--dry-run"], '{"planDirectory":"workplace/smoke-create-plan","expectedPlanDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attemptDirectory":"workplace/smoke-create-attempt"}').stdout);
+if (applyCreateDryRun.success !== true || applyCreateDryRun.dryRun !== true || applyCreateDryRun.plan?.outputDirectory !== "workplace/smoke-create-attempt") {
+  throw new Error("CLI bundle Markdown create apply workflow dry-run contract failed.");
+}
+
 const markdownDryRun = JSON.parse(run(["call", "snapshot.export-markdown", "--dry-run"], '{"inputDirectory":"workplace/smoke-export","outputDirectory":"workplace/smoke-markdown"}').stdout);
 if (markdownDryRun.success !== true || markdownDryRun.dryRun !== true || markdownDryRun.plan?.inputDirectory !== "workplace/smoke-export") {
   throw new Error("CLI bundle Markdown workflow dry-run contract failed.");
+}
+
+const prepareImportDryRun = JSON.parse(run(["call", "snapshot.prepare-import", "--dry-run"], '{"snapshotDirectory":"workplace/smoke-export","sourceRootPageId":"100","targetSpaceId":"456","targetParentPageId":"900","outputDirectory":"workplace/smoke-import-plan"}').stdout);
+if (prepareImportDryRun.success !== true || prepareImportDryRun.dryRun !== true || prepareImportDryRun.plan?.outputDirectory !== "workplace/smoke-import-plan") {
+  throw new Error("CLI bundle snapshot import prepare dry-run contract failed.");
+}
+
+const applyImportDryRun = JSON.parse(run(["call", "snapshot.apply-import", "--allow", "CREATE", "--dry-run"], '{"planDirectory":"workplace/smoke-import-plan","expectedPlanDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attemptDirectory":"workplace/smoke-import-attempt"}').stdout);
+if (applyImportDryRun.success !== true || applyImportDryRun.dryRun !== true || applyImportDryRun.plan?.expectedPlanDigest !== "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" || applyImportDryRun.plan?.outputDirectory !== "workplace/smoke-import-attempt") {
+  throw new Error("CLI bundle snapshot import apply dry-run contract failed.");
 }
 
 const configDirectory = await mkdtemp(join(tmpdir(), "miku-confluence-cli-smoke-"));

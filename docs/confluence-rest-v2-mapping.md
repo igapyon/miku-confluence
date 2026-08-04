@@ -41,9 +41,48 @@ digest and generated-operation diff are the compatibility anchors.
 | `api.v2.getSpaces` | `getSpaces` | `GET /spaces` | `read:space:confluence` | READ, implemented; Phase 8 |
 | `api.v2.getSpaceById` | `getSpaceById` | `GET /spaces/{id}` | `read:space:confluence` | READ, implemented; Phase 8 |
 | `api.v2.getSpaceLabels` | `getSpaceLabels` | `GET /spaces/{id}/labels` | `read:space:confluence` | READ, implemented; Phase 10 |
+| `api.v2.createPage` | `createPage` | `POST /pages` | `write:page:confluence` | CREATE + `--confirm-destructive`, implemented; Phase 19 |
+| `api.v2.updatePage` | `updatePage` | `PUT /pages/{id}` | `write:page:confluence` | UPDATE + `--confirm-destructive`, implemented; Phase 17 |
 
-All twenty also declare Basic auth and Connect `READ` in the checked OpenAPI.
+The twenty read operations declare Basic auth and Connect `READ`; `createPage`
+and `updatePage` declare Basic auth and Connect `WRITE` in the checked OpenAPI.
 None is deprecated or experimental in that source.
+
+## `api.v2.createPage` (Phase 19)
+
+`api.v2.createPage` is the API-faithful `POST /pages` operation. Its official
+JSON body requires decimal-string `spaceId`; the direct body form permits a
+parent ID, status, title, and Storage representation. The reviewed create
+Workflow intentionally accepts only child-page creation: it fixes a decimal
+`parentId`, `status: "current"`, a title, and `body.representation: "storage"`
+inside an immutable plan. It does not expose the API's root-level option.
+
+The reviewed policy requires `CREATE` in both the environment maximum and
+`--allow`, plus `--confirm-destructive` before credentials are resolved. A
+dry-run validates the registered body and exposes only `POST`, the sanitized
+relative path, and `application/json`; it does not expose candidate content or
+contact Confluence. A confirmed non-dry-run sends exactly one POST and does not
+retry or merge. `page.apply-markdown-create` owns the separate reviewed-plan
+composition: it re-reads the returned page ID with Storage XML and verifies the
+accepted representation.
+
+## `api.v2.updatePage` (Phase 17)
+
+`api.v2.updatePage` is the API-faithful `PUT /pages/{id}` operation. Its path
+`id` follows the existing decimal-string `int64` policy. The generated JSON
+body contract requires `id`, `status` (`current` or `draft`), `title`, `body`,
+and `version`; the supported source body forms are the official direct
+`PageBodyWrite` and nested `PageNestedBodyWrite` representations.
+
+The reviewed policy requires `UPDATE` in both the environment maximum and
+`--allow`, plus `--confirm-destructive` before credentials are resolved. A
+dry-run validates the registered body and exposes only `PUT`, the sanitized
+relative path, and `application/json`; it does not expose candidate content or
+contact Confluence. A confirmed non-dry-run sends exactly one request with
+`Accept: application/json` and `Content-Type: application/json`. It does not
+retry or merge. `page.apply-markdown-update` (Phase 18) owns the separate
+reviewed-plan composition: it re-fetches the page before and after the one PUT,
+without changing this API-faithful operation's one-request contract.
 
 ## Space and Page listing (Phase 8)
 

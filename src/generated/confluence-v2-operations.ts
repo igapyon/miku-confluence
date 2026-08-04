@@ -14,6 +14,297 @@ export const confluenceV2OpenApiSource = {
 
 export const confluenceV2Operations = [
   {
+    "operationName": "api.v2.createPage",
+    "operationId": "createPage",
+    "summary": "Create page",
+    "method": "POST",
+    "pathTemplate": "/pages",
+    "scopes": [
+      "write:page:confluence"
+    ],
+    "deprecated": false,
+    "experimental": false,
+    "parameters": [
+      {
+        "location": "query",
+        "name": "embedded",
+        "required": false,
+        "sourceSchema": {
+          "type": "boolean",
+          "default": false
+        },
+        "effectiveSchema": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      {
+        "location": "query",
+        "name": "private",
+        "required": false,
+        "sourceSchema": {
+          "type": "boolean",
+          "default": false
+        },
+        "effectiveSchema": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      {
+        "location": "query",
+        "name": "root-level",
+        "required": false,
+        "sourceSchema": {
+          "type": "boolean",
+          "default": false
+        },
+        "effectiveSchema": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    ],
+    "requestBody": {
+      "contentType": "application/json",
+      "required": true,
+      "sourceSchema": {
+        "type": "object",
+        "required": [
+          "spaceId"
+        ],
+        "properties": {
+          "spaceId": {
+            "type": "string",
+            "description": "ID of the space."
+          },
+          "status": {
+            "enum": [
+              "current",
+              "draft"
+            ],
+            "type": "string",
+            "description": "The status of the page, published or draft."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the page, required if page status is not draft."
+          },
+          "parentId": {
+            "type": "string",
+            "description": "The parent content ID of the page. If the `root-level` query parameter is set to false and a value is \nnot supplied for this parameter, then the space homepage's ID will be used. If the `root-level` query \nparameter is set to true, then a value may not be supplied for this parameter."
+          },
+          "body": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "representation": {
+                    "enum": [
+                      "storage",
+                      "atlas_doc_format",
+                      "wiki"
+                    ],
+                    "type": "string",
+                    "description": "Type of content representation used for the value field."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Body of the page, in the format found in the representation field."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "description": "Body of the page. Only one body format should be specified as the property\nfor this object, e.g. `storage`.",
+                "properties": {
+                  "storage": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  },
+                  "atlas_doc_format": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  },
+                  "wiki": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "subtype": {
+            "enum": [
+              "live"
+            ],
+            "type": "string",
+            "description": "The subtype of the page. Provide the subtype live to create a live doc or no subtype to create a page."
+          }
+        }
+      },
+      "effectiveSchema": {
+        "type": "object",
+        "required": [
+          "spaceId"
+        ],
+        "properties": {
+          "spaceId": {
+            "type": "string",
+            "description": "ID of the space."
+          },
+          "status": {
+            "enum": [
+              "current",
+              "draft"
+            ],
+            "type": "string",
+            "description": "The status of the page, published or draft."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the page, required if page status is not draft."
+          },
+          "parentId": {
+            "type": "string",
+            "description": "The parent content ID of the page. If the `root-level` query parameter is set to false and a value is \nnot supplied for this parameter, then the space homepage's ID will be used. If the `root-level` query \nparameter is set to true, then a value may not be supplied for this parameter."
+          },
+          "body": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "representation": {
+                    "enum": [
+                      "storage",
+                      "atlas_doc_format",
+                      "wiki"
+                    ],
+                    "type": "string",
+                    "description": "Type of content representation used for the value field."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Body of the page, in the format found in the representation field."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "description": "Body of the page. Only one body format should be specified as the property\nfor this object, e.g. `storage`.",
+                "properties": {
+                  "storage": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  },
+                  "atlas_doc_format": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  },
+                  "wiki": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "subtype": {
+            "enum": [
+              "live"
+            ],
+            "type": "string",
+            "description": "The subtype of the page. Provide the subtype live to create a live doc or no subtype to create a page."
+          }
+        }
+      }
+    }
+  },
+  {
     "operationName": "api.v2.getAttachmentById",
     "operationId": "getAttachmentById",
     "summary": "Get attachment by id",
@@ -2803,5 +3094,308 @@ export const confluenceV2Operations = [
         }
       }
     ]
+  },
+  {
+    "operationName": "api.v2.updatePage",
+    "operationId": "updatePage",
+    "summary": "Update page",
+    "method": "PUT",
+    "pathTemplate": "/pages/{id}",
+    "scopes": [
+      "write:page:confluence"
+    ],
+    "deprecated": false,
+    "experimental": false,
+    "parameters": [
+      {
+        "location": "path",
+        "name": "id",
+        "required": true,
+        "sourceSchema": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "effectiveSchema": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      }
+    ],
+    "requestBody": {
+      "contentType": "application/json",
+      "required": true,
+      "sourceSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "title",
+          "body",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id of the page."
+          },
+          "status": {
+            "enum": [
+              "current",
+              "draft"
+            ],
+            "type": "string",
+            "description": "The updated status of the page.\n\nNote, if you change the status of a page from 'current' to 'draft' and it has an existing draft, the existing draft will be deleted in favor of the updated draft.\nAdditionally, this endpoint can be used to restore a 'trashed' or 'deleted' page to 'current' status. For restoration, page contents will not be updated and only the page status will be changed."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the page."
+          },
+          "spaceId": {
+            "format": "string",
+            "description": "ID of the containing space.\n\nThis currently **does not support moving the page to a different space**."
+          },
+          "parentId": {
+            "format": "string",
+            "description": "ID of the parent content.\n\nThis allows the page to be moved under a different parent within the same space."
+          },
+          "ownerId": {
+            "format": "string",
+            "description": "Account ID of the page owner.\n\nThis allows page ownership to be transferred to another user."
+          },
+          "body": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "representation": {
+                    "enum": [
+                      "storage",
+                      "atlas_doc_format",
+                      "wiki"
+                    ],
+                    "type": "string",
+                    "description": "Type of content representation used for the value field."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Body of the page, in the format found in the representation field."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "description": "Body of the page. Only one body format should be specified as the property\nfor this object, e.g. `storage`.",
+                "properties": {
+                  "storage": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  },
+                  "atlas_doc_format": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  },
+                  "wiki": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "version": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "format": "int32",
+                "type": "integer",
+                "description": "The new version of the updated page. \nSet this to the current version number plus one, unless you are updating the status to 'draft' which requires a version number of 1.\n\nIf you don't know the current version number, use Get page by id."
+              },
+              "message": {
+                "type": "string",
+                "description": "An optional message to be stored with the version."
+              }
+            }
+          }
+        }
+      },
+      "effectiveSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "title",
+          "body",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id of the page."
+          },
+          "status": {
+            "enum": [
+              "current",
+              "draft"
+            ],
+            "type": "string",
+            "description": "The updated status of the page.\n\nNote, if you change the status of a page from 'current' to 'draft' and it has an existing draft, the existing draft will be deleted in favor of the updated draft.\nAdditionally, this endpoint can be used to restore a 'trashed' or 'deleted' page to 'current' status. For restoration, page contents will not be updated and only the page status will be changed."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the page."
+          },
+          "spaceId": {
+            "format": "string",
+            "description": "ID of the containing space.\n\nThis currently **does not support moving the page to a different space**."
+          },
+          "parentId": {
+            "format": "string",
+            "description": "ID of the parent content.\n\nThis allows the page to be moved under a different parent within the same space."
+          },
+          "ownerId": {
+            "format": "string",
+            "description": "Account ID of the page owner.\n\nThis allows page ownership to be transferred to another user."
+          },
+          "body": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "representation": {
+                    "enum": [
+                      "storage",
+                      "atlas_doc_format",
+                      "wiki"
+                    ],
+                    "type": "string",
+                    "description": "Type of content representation used for the value field."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Body of the page, in the format found in the representation field."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "description": "Body of the page. Only one body format should be specified as the property\nfor this object, e.g. `storage`.",
+                "properties": {
+                  "storage": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  },
+                  "atlas_doc_format": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  },
+                  "wiki": {
+                    "type": "object",
+                    "properties": {
+                      "representation": {
+                        "enum": [
+                          "storage",
+                          "atlas_doc_format",
+                          "wiki"
+                        ],
+                        "type": "string",
+                        "description": "Type of content representation used for the value field."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Body of the page, in the format found in the representation field."
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "version": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "format": "int32",
+                "type": "integer",
+                "description": "The new version of the updated page. \nSet this to the current version number plus one, unless you are updating the status to 'draft' which requires a version number of 1.\n\nIf you don't know the current version number, use Get page by id."
+              },
+              "message": {
+                "type": "string",
+                "description": "An optional message to be stored with the version."
+              }
+            }
+          }
+        }
+      }
+    }
   }
 ] as const satisfies readonly ApiOperationMetadata[];

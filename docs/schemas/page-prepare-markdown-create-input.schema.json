@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/page-prepare-markdown-create-input.schema.json",
+  "title": "page.prepare-markdown-create input v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spaceId", "parentPageId", "title", "workingMarkdownPath", "outputDirectory"],
+  "properties": {
+    "spaceId": { "type": "string", "pattern": "^[0-9]+$" },
+    "parentPageId": { "type": "string", "pattern": "^[0-9]+$" },
+    "title": { "type": "string", "minLength": 1, "pattern": "^[^\\r\\n]+$" },
+    "workingMarkdownPath": { "type": "string", "minLength": 1 },
+    "outputDirectory": { "type": "string", "minLength": 1 },
+    "expectedWorkingMarkdownSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

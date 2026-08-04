@@ -29,8 +29,12 @@ function apiInputSchema(operation: ApiOperationMetadata): JsonObject {
     if (required.length > 0) locationSchema.required = required;
     properties.push([location, locationSchema]);
   }
+  if (operation.requestBody !== undefined) properties.push(["body", operation.requestBody.effectiveSchema]);
 
-  const requiredLocations = operation.parameters.some((parameter) => parameter.location === "path" && parameter.required) ? ["path"] : [];
+  const requiredLocations = [
+    ...(operation.parameters.some((parameter) => parameter.location === "path" && parameter.required) ? ["path"] : []),
+    ...(operation.requestBody?.required === true ? ["body"] : []),
+  ];
   const schema: Record<string, JsonValue> = {
     type: "object",
     additionalProperties: false,

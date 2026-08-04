@@ -104,6 +104,27 @@ finalized API snapshot directory and a new output directory. Unlike
 credentials, or contact Confluence. Its `READ` permission records that it reads
 the caller-selected local snapshot.
 
+`snapshot.prepare-import` is also an implemented local-only Workflow. It
+accepts a complete, pinned-API Storage snapshot, its root page ID, and fixed
+target space/parent IDs, then writes a new immutable import-plan directory.
+It neither resolves configuration nor contacts Confluence. `snapshot.apply-import`
+is the paired guarded create Workflow: it validates a reviewed immutable plan,
+then creates the root and descendants in source traversal order.
+
+`page.inspect-markdown-preservation` is an implemented local-only Workflow.
+It accepts a complete snapshot page, an exported `page.md` with its adjacent
+digest-bound v2 attribute sidecar, and an explicit preservation profile. It
+produces a deterministic block-mapping report and preservation ledger; it does
+not read configuration, load credentials, generate candidate Storage XML,
+create an update plan, or contact the connected Confluence site.
+
+`page.prepare-markdown-update` also accepts the explicit preservation profile
+`miku-confluence.markdown-preservation/v1`. It is a local review mode: it can
+generate a candidate Storage artifact for the small typed presentation subset,
+but writes a distinct preserving plan with `applyEligible: false`. The current
+`page.apply-markdown-update` rejects that plan schema, so this mode makes no
+Confluence request.
+
 ## Streams
 
 ### stdout
@@ -129,21 +150,38 @@ one compact JSON object. Verbose output uses an allowlist and never contains a
 request body, response body, page body, attachment content, email address,
 token, Authorization header, Cookie, or complete URL query.
 
-## Permissions and future writes
+## Permissions and guarded writes
 
 Permissions are `READ`, `CREATE`, `UPDATE`, and `DELETE`.
 
-- Initial operations require only `READ`.
+- Read-only operations require `READ`; `api.v2.updatePage` and
+  `page.apply-markdown-update` require `UPDATE`; `api.v2.createPage` and
+  `page.apply-markdown-create` require `CREATE`.
 - The environment maximum defaults to `READ`.
 - `--allow` defaults to `READ` and cannot exceed the environment maximum.
-- A future write must be allowed by both boundaries.
+- A write must be allowed by both boundaries.
 - `--dry-run` validates and returns a sanitized request plan without resolving
   credentials or making a network or filesystem mutation.
-- A future destructive operation additionally requires
-  `--confirm-destructive`.
+- `api.v2.updatePage` additionally requires `--confirm-destructive` for an
+  actual request. Its `--dry-run` still requires `--allow UPDATE`, but never
+  resolves configuration or contacts Confluence.
+- `page.apply-markdown-update` requires both `--confirm-destructive` and an
+  `expectedPlanDigest` that exactly equals the immutable plan. Its dry-run
+  needs `--allow UPDATE`, but does not read the plan, credentials, or network.
+- `api.v2.createPage` additionally requires `--confirm-destructive` for an
+  actual request. Its `--dry-run` requires `--allow CREATE`, but never resolves
+  configuration or contacts Confluence.
+- `page.apply-markdown-create` requires both `--confirm-destructive` and an
+  `expectedPlanDigest` that exactly equals the immutable create plan. Its
+  dry-run needs `--allow CREATE`, but does not read the plan, credentials, or
+  network.
+- `snapshot.apply-import` requires both `--confirm-destructive` and an
+  `expectedPlanDigest` that exactly equals the immutable import plan. Its
+  dry-run needs `--allow CREATE`, but does not read the plan, credentials, or
+  network.
 
-The initial read-only milestone must implement the gate structure even though
-its catalog contains no write operation.
+The same gate structure applies to every future mutation class; no operation
+may treat a local permission as a substitute for confirmation.
 
 ## API operation input
 
@@ -159,6 +197,212 @@ An API v2 faithful operation uses OpenAPI parameter locations.
   }
 }
 ```
+
+`api.v2.updatePage` also accepts the registered JSON `body` location. Its
+official request body requires `id`, `status`, `title`, `body`, and `version`:
+
+```json
+{
+  "path": { "id": "123" },
+  "body": {
+    "id": "123",
+    "status": "current",
+    "title": "Reviewed title",
+    "body": { "representation": "storage", "value": "<p>...</p>" },
+    "version": { "number": 2 }
+  }
+}
+```
+
+Its dry-run reports only the method, sanitized path, JSON content type, and
+successful schema validation. It never echoes the candidate request body.
+
+`api.v2.createPage` accepts a registered JSON `body`; its official request body
+requires `spaceId`. The reviewed child-page profile fixes `parentId`, `status`,
+`title`, and a Storage body in its plan:
+
+```json
+{
+  "body": {
+    "spaceId": "456",
+    "parentId": "123",
+    "status": "current",
+    "title": "Reviewed child page",
+    "body": { "representation": "storage", "value": "<p>...</p>" }
+  }
+}
+```
+
+Its dry-run reports only `POST`, a sanitized relative path, JSON content type,
+and schema validation. It never echoes the candidate request body.
+
+## Reviewed Markdown apply workflow
+
+`page.apply-markdown-update` receives an already-created plan directory, the
+reviewed plan digest, and a new attempt directory:
+
+```json
+{
+  "planDirectory": "prepared-update",
+  "expectedPlanDigest": "<the exact update-plan.json planDigest.value>",
+  "attemptDirectory": "update-attempt"
+}
+```
+
+The normal command requires `--allow UPDATE --confirm-destructive`. It verifies
+the plan digest and every referenced artifact before configuration or network
+access. For an `update` action it then re-reads the page with storage, compares
+page ID/version/base Storage digest, sends exactly one PUT, and re-reads the
+page for postconditions. A `no-op` makes zero remote requests; a `blocked`
+plan, a changed plan, or a conflict never sends PUT. `attemptDirectory` must
+not already exist and contains `attempt.json` plus any safe review artifacts.
+
+## Markdown preservation inspection workflow
+
+`page.inspect-markdown-preservation` requires call-level `--allow READ` and a
+new output directory:
+
+```json
+{
+  "snapshotDirectory": "snapshot",
+  "pageId": "229480",
+  "workingMarkdownPath": "markdown/pages/229480/page.md",
+  "preservationProfile": "miku-confluence.markdown-preservation/v1",
+  "outputDirectory": "preservation-inspection"
+}
+```
+
+Its `--dry-run` validates only the input envelope. A normal inspection validates
+the page/title/version/Storage provenance, front matter digest, sidecar digest,
+and sidecar v2 block-map integrity before atomically writing:
+
+```text
+preservation-inspection/
+├── preservation-inspection.json
+└── artifacts/
+    ├── block-mapping.json
+    ├── preservation-ledger.json
+    └── diagnostics.json
+```
+
+It never writes candidate Storage or performs a remote request. `writeEligible`
+is always `false` in this phase. A mapping ambiguity, sidecar mismatch, deleted
+annotated block, incompatible block kind, or unverified opaque identifier is a
+blocking diagnostic; output artifacts remain available for review.
+
+## Preserving Markdown update review workflow
+
+Use the existing prepare operation with an explicit profile:
+
+```json
+{
+  "snapshotDirectory": "snapshot",
+  "pageId": "229480",
+  "workingMarkdownPath": "markdown/pages/229480/page.md",
+  "preservationProfile": "miku-confluence.markdown-preservation/v1",
+  "outputDirectory": "prepared-preserving-update"
+}
+```
+
+The command validates the complete snapshot, front matter, v2 sidecar, and a
+fresh block map; it does not trust an older inspection directory. In Phase
+22.2b-1 it can reconstruct only direct top-level `text-align` and
+`margin-left` on unchanged-kind `p` or `h1`–`h6` blocks. Values are parsed by a
+small typed CSS subset. Unknown, duplicate, conflicting, nested, inline, or
+unsupported presentation declarations block the plan instead of being copied.
+
+When the visible Markdown is a no-op, the candidate is the exact source
+Storage bytes. For an edited document the output has candidate Storage,
+Markdown preview, block mapping, preservation ledger, candidate-preservation
+record, diagnostics, and an immutable `update-plan.json`. An eligible local
+candidate has `action: "review"`; it still has `applyEligible: false` and no
+request section. A blocked review may retain safe artifacts for inspection.
+
+## Reviewed Markdown create workflow
+
+`page.prepare-markdown-create` is local-only and prepares one child page from
+a regular Markdown file. It requires decimal `spaceId` and `parentPageId`, a
+non-empty single-line `title`, and new output directory:
+
+```json
+{
+  "spaceId": "456",
+  "parentPageId": "123",
+  "title": "Reviewed child page",
+  "workingMarkdownPath": "working/new-page.md",
+  "outputDirectory": "prepared-create"
+}
+```
+
+The Markdown H1 must equal `title`. The operation creates an immutable
+`create-plan.json`, canonical candidate Storage XML, Markdown preview,
+equivalence record, and diagnostics without reading configuration or contacting
+the tenant (接続先Confluenceサイト). It deliberately does not expose Confluence's
+root-level creation option; every reviewed create has a fixed parent page.
+
+`page.apply-markdown-create` receives that plan, its exact digest, and a new
+attempt directory:
+
+```json
+{
+  "planDirectory": "prepared-create",
+  "expectedPlanDigest": "<the exact create-plan.json planDigest.value>",
+  "attemptDirectory": "create-attempt"
+}
+```
+
+The normal command requires `--allow CREATE --confirm-destructive`. It verifies
+the plan digest and every referenced artifact before configuration or network
+access. For an eligible `create` action it sends exactly one POST, then re-reads
+the returned page ID with Storage XML. The result succeeds only when the
+re-read title and Markdown/Storage postcondition are structurally equivalent.
+POST failure, a missing returned ID, failed re-read, or divergence is
+`unresolved`; it is never retried or merged. A blocked plan makes zero remote
+requests. `attemptDirectory` must not already exist and contains `attempt.json`
+plus any accepted-storage, Markdown, and postcondition artifacts.
+
+## Reviewed Storage snapshot import workflow
+
+`snapshot.prepare-import` is local-only. It receives a complete
+`page.export-subtree` snapshot, the included source root page ID, fixed target
+space/parent IDs, and a new output directory:
+
+```json
+{
+  "snapshotDirectory": "source-export",
+  "sourceRootPageId": "100",
+  "targetSpaceId": "456",
+  "targetParentPageId": "900",
+  "outputDirectory": "prepared-import"
+}
+```
+
+It accepts only a complete snapshot created from the current pinned v2 OpenAPI
+source, with matching API page bodies and Storage artifacts. Import v1 rejects
+attachment artifacts and Storage page/attachment references because it cannot
+yet remap them. It writes `snapshot-import-plan.json` and digest-bound source
+artifacts without reading configuration or contacting the tenant
+(接続先Confluenceサイト).
+
+`snapshot.apply-import` receives that plan, its exact digest, and a new attempt
+directory:
+
+```json
+{
+  "planDirectory": "prepared-import",
+  "expectedPlanDigest": "<the exact snapshot-import-plan.json planDigest.value>",
+  "attemptDirectory": "import-attempt"
+}
+```
+
+The normal command requires `--allow CREATE --confirm-destructive`. It creates
+the source root below the target parent, then each descendant below the mapped
+new parent, in reviewed source traversal order. Each POST is followed by one
+Storage re-read and must return the reviewed title and byte-identical Storage
+XML. It never updates, deletes, retries, merges, or rolls back pages. A failed
+later page leaves a `partial` attempt with the mapping for already-created
+pages; the CLI makes no inference about uncertain POST results. See
+[snapshot-import-format.md](snapshot-import-format.md) for the artifacts.
 
 Allowed top-level properties are `path`, `query`, and `body`, subject to the
 selected operation. Unknown properties and unknown parameters are errors.
@@ -384,6 +628,13 @@ Initial diagnostic codes:
 - `UNRESOLVED_PAGE_REFERENCE`
 - `UNRESOLVED_ATTACHMENT_REFERENCE`
 - `UNSUPPORTED_STORAGE_NODE`
+- `INVALID_UPDATE_PLAN`
+- `PLAN_DIGEST_MISMATCH`
+- `PLAN_ARTIFACT_MISMATCH`
+- `PLAN_NOT_APPLY_ELIGIBLE`
+- `VERSION_CONFLICT`
+- `BASE_STORAGE_CONFLICT`
+- `POSTCONDITION_DIVERGENCE`
 
 Diagnostic messages are stable summaries, not raw exception dumps. Stack
 traces are never part of normal stdout.

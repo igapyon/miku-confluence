@@ -9,9 +9,9 @@ import { stringifyJson } from "./core/json.js";
 import { parsePermissionSet } from "./core/permissions.js";
 import type { CatalogEntry, Diagnostic, WorkflowExecutionEnvelope } from "./core/types.js";
 import { helpText } from "./help.js";
-import { describeOperation, listOperations, operationNotImplemented, runApiOperation, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runPrepareMarkdownUpdateWorkflow } from "./product.js";
+import { describeOperation, listOperations, operationNotImplemented, runApiOperation, runApplyMarkdownCreateWorkflow, runApplyMarkdownUpdateWorkflow, runApplySnapshotImportWorkflow, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runInspectMarkdownPreservationWorkflow, runPrepareMarkdownCreateWorkflow, runPrepareMarkdownUpdateWorkflow, runPrepareSnapshotImportWorkflow } from "./product.js";
 
-const packageVersion = "0.3.0";
+const packageVersion = "0.3.1";
 
 type Readable = NodeJS.ReadableStream;
 type Writable = Pick<NodeJS.WriteStream, "write">;
@@ -127,6 +127,7 @@ async function runCall(
       operationName: name,
       input: input.value,
       dryRun: options.value.dryRun,
+      confirmDestructive: options.value.confirmDestructive,
       callPermissions: callPermissions.value,
       environment: dependencies.environment ?? process.env,
       fetch: dependencies.fetch ?? (globalThis.fetch as FetchLike),
@@ -151,6 +152,45 @@ async function runWorkflow(
     }
     if (name === "page.prepare-markdown-update") {
       return runPrepareMarkdownUpdateWorkflow({ input, dryRun: options.dryRun, callPermissions });
+    }
+    if (name === "page.inspect-markdown-preservation") {
+      return runInspectMarkdownPreservationWorkflow({ input, dryRun: options.dryRun, callPermissions });
+    }
+    if (name === "page.prepare-markdown-create") {
+      return runPrepareMarkdownCreateWorkflow({ input, dryRun: options.dryRun, callPermissions });
+    }
+    if (name === "page.apply-markdown-update") {
+      return runApplyMarkdownUpdateWorkflow({
+        input,
+        dryRun: options.dryRun,
+        confirmDestructive: options.confirmDestructive,
+        callPermissions,
+        environment: dependencies.environment ?? process.env,
+        fetch: dependencies.fetch ?? (globalThis.fetch as FetchLike),
+      });
+    }
+    if (name === "page.apply-markdown-create") {
+      return runApplyMarkdownCreateWorkflow({
+        input,
+        dryRun: options.dryRun,
+        confirmDestructive: options.confirmDestructive,
+        callPermissions,
+        environment: dependencies.environment ?? process.env,
+        fetch: dependencies.fetch ?? (globalThis.fetch as FetchLike),
+      });
+    }
+    if (name === "snapshot.prepare-import") {
+      return runPrepareSnapshotImportWorkflow({ input, dryRun: options.dryRun, callPermissions });
+    }
+    if (name === "snapshot.apply-import") {
+      return runApplySnapshotImportWorkflow({
+        input,
+        dryRun: options.dryRun,
+        confirmDestructive: options.confirmDestructive,
+        callPermissions,
+        environment: dependencies.environment ?? process.env,
+        fetch: dependencies.fetch ?? (globalThis.fetch as FetchLike),
+      });
     }
     return { schemaVersion: 1, operation: name, kind: "workflow", success: false, diagnostics: [{ severity: "error", code: "OPERATION_NOT_IMPLEMENTED", message: "The operation is not implemented in this release.", operation: name }] };
   }

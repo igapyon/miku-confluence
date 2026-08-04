@@ -34,8 +34,10 @@ export async function executePreparedApiRequest(
       method: prepared.method,
       headers: {
         accept: "application/json",
+        ...(prepared.contentType === undefined ? {} : { "content-type": prepared.contentType }),
         authorization: context.authorization,
       },
+      ...(prepared.body === undefined ? {} : { body: prepared.body }),
       redirect: "manual",
       signal: controller.signal,
     });
