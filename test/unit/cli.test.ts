@@ -360,6 +360,7 @@ describe("CLI", () => {
       dryRun: true,
       plan: { inputDirectory: "workplace/snapshot", outputDirectory: "workplace/markdown" },
     });
+    expect(JSON.parse(stdout.value).plan.artifacts).toContain("index.md");
   });
 
   it("dry-runs the guarded Markdown apply workflow without reading a plan or invoking fetch", async () => {

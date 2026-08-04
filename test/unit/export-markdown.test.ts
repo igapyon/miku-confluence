@@ -11,7 +11,7 @@ describe("snapshot.export-markdown", () => {
     const snapshotDirectory = join(parent, "snapshot");
     const outputDirectory = join(parent, "markdown");
     try {
-      const tree = "{\n  \"schemaVersion\": \"miku-confluence.tree/v1\",\n  \"rootPageId\": \"100\",\n  \"nodes\": [\n    { \"pageId\": \"100\", \"artifactStatus\": \"written\" },\n    { \"pageId\": \"200\", \"artifactStatus\": \"written\" }\n  ]\n}\n";
+      const tree = "{\n  \"schemaVersion\": \"miku-confluence.tree/v1\",\n  \"rootPageId\": \"100\",\n  \"nodes\": [\n    { \"pageId\": \"100\", \"traversalParentPageId\": null, \"artifactStatus\": \"written\" },\n    { \"pageId\": \"200\", \"traversalParentPageId\": \"100\", \"artifactStatus\": \"written\" }\n  ]\n}\n";
       await mkdir(join(snapshotDirectory, "pages", "100", "attachments", "att300"), { recursive: true });
       await mkdir(join(snapshotDirectory, "pages", "200"), { recursive: true });
       await writeFile(join(snapshotDirectory, "export.json"), JSON.stringify({ schemaVersion: "miku-confluence.export/v1", complete: true, rootPageId: "100" }), "utf8");
@@ -33,6 +33,9 @@ describe("snapshot.export-markdown", () => {
         result: { complete: true, counts: { pagesConverted: 2, attachmentsCopied: 1 } },
       });
       expect(await readFile(join(outputDirectory, "tree.json"), "utf8")).toBe(tree);
+      expect(await readFile(join(outputDirectory, "index.md"), "utf8")).toBe(
+        "# Confluence export: Root\n\nGenerated navigation. Page contents are stored below pages/<pageId>/page.md.\n\n- [Root](pages/100/page.md)\n  - [Child](pages/200/page.md)\n",
+      );
       const markdown = await readFile(join(outputDirectory, "pages", "100", "page.md"), "utf8");
       expect(markdown).toContain("mikuConfluence:");
       expect(markdown).toContain('pageId: "100"');
@@ -53,6 +56,7 @@ describe("snapshot.export-markdown", () => {
       expect(await readFile(join(outputDirectory, "pages", "100", "attachments", "att300", "content.png"), "utf8")).toBe("png-bytes");
       const manifest = JSON.parse(await readFile(join(outputDirectory, "markdown-export.json"), "utf8")) as { source: { rootPageId: string } };
       expect(manifest.source.rootPageId).toBe("100");
+      expect(manifest).toMatchObject({ paths: { index: "index.md", tree: "tree.json", pages: "pages" } });
     } finally {
       await rm(parent, { recursive: true, force: true });
     }

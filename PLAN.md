@@ -503,6 +503,7 @@ test/
 
 - completeなAPI v2 snapshotだけを入力にする `snapshot.export-markdown`
 - page ID主体の `page.md` と機械可読sidecar
+- snapshot treeに基づく人間用の決定的な階層 `index.md`
 - supported storage XML要素のMarkdown変換
 - 未対応macro・要素を明示fallbackとdiagnosticsへ残す処理
 - attachment binaryのID主体copy
@@ -1008,8 +1009,106 @@ Phase 22.1（read-only preservation）は完了した。
   macroをextension、IDをannotationとして再捕捉し、no-op preserving prepareも成功した。
   この結果は当該tenantのmacro classだけのevidenceであり、opaque IDの一般的な書込み許可や
   public preserving applyは追加しない。
-- [ ] 他のopaque identifier / normalization classは、必要になった時点で別途明示承認した
-  scratch-page probeとして扱う。
+- [ ] Phase 22.2e-2として、他のopaque identifier / normalization classを、classごとに
+  分離したscratch-page probeでcharacterizeする。各live writeは別途明示承認を必要とし、
+  計画作成だけでは接続先サイトへの書込みを許可しない。
+- [x] Phase 22.2e-2aとして、table `ac:local-id`だけを対象に、append-only candidateと
+  accepted Storage分類器をlocal-onlyで実装した。byte-identical保持、ID再生成、ID除去、
+  移動/重複、未許可normalizationを区別するが、CLI/runtime export、live apply、
+  normalization allowlistは追加していない。
+- [x] Phase 22.2e-2bとして、利用者が明示承認したscratch page `786445`へtop-level table
+  と`ac:local-id`を一件だけ追加した。version 3→4の独立re-readはcandidate Storageと
+  byte-identicalだった。temporary probeによるliteral separatorを除去したversion 6の
+  root-only exportではtableをextension/annotationとして再捕捉し、preserving prepareは
+  diagnosticsなしの`no-op`となった。このevidenceは当該tenantの当該table classに限定し、
+  public preserving applyやopaque identifier一般のwrite allowlistは追加しない。
+- [x] Phase 22.2e-2cとして、task-list container ID、task ID/UUID、順序、完了状態を
+  分離して検証するlocal-only candidate builderとaccepted Storage分類器を追加した。
+  container/task IDの変更は`identifier-regenerated`、ID/UUID欠落は
+  `identifier-dropped`、同一identityの順序変更または重複は
+  `fragment-relocated-or-duplicated`、completion stateまたは本文だけの差分は
+  未許可normalizationとして`unresolved`にする。CLI/runtime export、live apply、
+  normalization allowlistは追加していない。
+
+#### Phase 22.2e-2: opaque identifier / server normalization characterization
+
+目的は、opaque IDを一般化してwrite可能と仮定することではなく、ConfluenceがStorageを
+受理した後に「保持・正規化・再生成・破棄」のどれを行うかをidentifier class単位で観測し、
+将来のpreserving apply allowlistとpostconditionへ根拠を与えることである。probe件数を
+増やすこと自体を完了条件にせず、classと観測結果の対応を固定する。
+
+対象classは次の順で扱う。
+
+1. **table `ac:local-id`**: page `229480`のfrozen fixtureに実例があり、top-level raw
+   fragment preservationとの対応を検証しやすいため、最初の追加probeとする。
+2. **task list identifier**: task container/itemのID、順序、完了状態を分離して観測し、
+   Markdown編集によるtask identityの誤再利用を防ぐ。
+3. **別macro class**: 初回の`info` macroとは別に`status`等を一classずつ扱い、
+   `ac:macro-id`、parameter、body、empty elementの正規化差を観測する。
+4. **serializer normalization class**: namespace prefix、attribute順、empty element、
+   insignificant whitespaceなど、意味を維持したままbyte表現が変わる候補を個別に扱う。
+
+各probeの事前条件は次とする。
+
+- 接続先Confluenceサイト、scratch page ID、probe class、追加または更新するfragmentを
+  人間がrunごとに明示承認している。
+- 既存業務pageを使わず、専用scratch pageまたは明示されたscratch child pageだけを使う。
+  child pageを新規作成する場合、そのPOSTもprobeとは別の明示承認対象とする。
+- root-only pre-readがcompleteで、page ID、space ID、version、Storage digestを取得できる。
+- candidateは既存Storage全体を基礎に、一つのprobe fragmentだけを追加または変更する。
+- candidate、期待version、base Storage digest、対象fragment、識別子、期待位置、期待重複数を
+  ignored `workplace/` のrun artifactへ固定し、dry-runでrequest bodyを秘匿したまま確認する。
+
+live probeは次の固定sequenceで行う。
+
+```text
+explicit approval for one page and one class
+  -> independent root-only pre-read
+  -> candidate / version / digest review
+  -> one PUT（自動retryなし）
+  -> independent root-only re-read
+  -> candidateとaccepted Storageのclass-specific比較
+  -> v4 Markdown exportでextension / annotationを再捕捉
+  -> no-op preserving prepareでcandidate再構成を確認
+  -> sanitized run recordとfixture候補を保存
+```
+
+観測結果は次のいずれかに分類する。
+
+- `preserved-byte-identical`: fragment、ID、位置、重複数がcandidateと完全一致する。
+- `preserved-semantically-normalized`: IDと意味構造は保持されるが、allowlist済みのserializer
+  normalizationだけが発生する。許可する差分はclass-specific comparatorで明示する。
+- `identifier-regenerated`: ConfluenceがIDを別値へ再生成する。
+- `identifier-dropped`: ConfluenceがIDまたは対象属性を除去する。
+- `fragment-relocated-or-duplicated`: 位置またはmultiplicityがcandidateと一致しない。
+- `unresolved`: network/timeout/HTTP failure、再取得不能、比較不能により受理状態を断定できない。
+
+安全規則と停止条件は次とする。
+
+- PUTは一probeにつき一回だけとし、network failureを含め自動retryしない。
+- pre-read後にversionまたはbase Storage digestが変わった場合はPUT前に停止する。
+- PUT後に独立re-readできない場合は`unresolved`として止め、同じrunを再実行しない。
+- candidate以外の本文、既存macro/table/task、page identity、space/parentを変更しない。
+- ID再生成・破棄・fragment移動・重複を観測しても、その場で補正PUTやcleanupを行わない。
+- credential、email、Authorization、本文全体、実page IDをtracked fixtureや文書へ保存しない。
+- `preserved-byte-identical`以外の結果を汎用のStorage同値性へ自動昇格させない。
+
+各classのlocal follow-upでは、sanitized fixtureとfake port testを追加し、少なくとも
+正常受理、ID再生成、ID除去、位置変更、重複、post-read失敗を再現する。live evidenceは
+tenant・Confluence実装時点・classに限定し、他tenantや別macro/table classへ外挿しない。
+
+Phase 22.2e-2の完了条件は、対象classごとに次が揃うことである。
+
+- explicit target/approval、candidate digest、pre/post version、比較結果を持つ非秘密run record
+- accepted Storageからのv4 extension/annotation再捕捉結果
+- no-op preserving prepare、または再構成不能を示す明示diagnostic
+- class-specific comparatorとfake regression fixture
+- preserving apply allowlistへ入れるか、export-only/blockのままにするかの判断
+
+public preserving applyへの移行はPhase 22.2e-2とは分離する。少なくとも対象classの
+postcondition、fail-closed diagnostic、plan schema migration、permission/confirmation、
+no-retry、CLI/runtime contractを別Phaseで設計・reviewするまで、現行public applyは
+preserving planを拒否し続ける。
 
 既存pageとのID mappingによるupdate/sync、attachment uploadとreference remap、
 server normalizationの詳細なimport policyはPhase 22以降に分離する。create-only importの
@@ -1083,7 +1182,12 @@ delete、arbitrary Storage XML merge、自動競合解消、自動retry、workin
 
 ## 10. 次の着手単位
 
-現在のworking treeにはPhase 0–21の実装、規範契約、Phase 20のlive検証結果がある。
-Phase 22は既存pageとのupdate/sync、attachment upload、Storage reference remapを扱うため、
-具体的な移行要件と別の安全計画が決まるまで着手しない。live importも専用space/parent、
-plan digest、permission、利用者の明示承認が揃った別runbookでのみ検討する。
+Phase 22.2dとPhase 22.2eの初回`info` macro characterizationまで完了している。次の
+着手候補はPhase 22.2e-2のtable `ac:local-id` probeである。まずlocal-onlyでprobe契約と
+artifactを準備し、live writeの直前に接続先Confluenceサイト、scratch page ID、fragment、
+一回のPUTについて人間の明示承認を得る。計画承認だけをlive write承認として扱わない。
+
+table probe後はtask list、別macro class、serializer normalizationを順に検討するが、
+各classは独立runとし、前のprobeの承認を次へ流用しない。既存pageとのupdate/sync、
+attachment upload、Storage reference remap、public preserving apply、live importはこの
+characterizationに含めず、それぞれ具体的な移行要件と別の安全計画が決まるまで着手しない。
