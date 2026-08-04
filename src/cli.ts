@@ -4,13 +4,14 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import type { ConfluenceEnvironment } from "./adapters/confluence-v2/access-context.js";
 import type { FetchLike } from "./adapters/confluence-v2/http-client.js";
+import { initializeEnvTemplate } from "./adapters/filesystem/env-template.js";
 import { stringifyJson } from "./core/json.js";
 import { parsePermissionSet } from "./core/permissions.js";
 import type { CatalogEntry, Diagnostic, WorkflowExecutionEnvelope } from "./core/types.js";
 import { helpText } from "./help.js";
-import { describeOperation, listOperations, operationNotImplemented, runApiOperation, runExportSubtreeWorkflow } from "./product.js";
+import { describeOperation, listOperations, operationNotImplemented, runApiOperation, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runPrepareMarkdownUpdateWorkflow } from "./product.js";
 
-const packageVersion = "0.2.0";
+const packageVersion = "0.3.0";
 
 type Readable = NodeJS.ReadableStream;
 type Writable = Pick<NodeJS.WriteStream, "write">;
@@ -18,6 +19,7 @@ type Writable = Pick<NodeJS.WriteStream, "write">;
 export interface CliDependencies {
   readonly environment?: ConfluenceEnvironment;
   readonly fetch?: FetchLike;
+  readonly workingDirectory?: string;
 }
 
 interface CallOptions {
@@ -46,7 +48,7 @@ function writeJson(stdout: Writable, value: unknown): void {
 
 function usageError(stderr: Writable, message: string): number {
   stderr.write(`${message}\n`);
-  stderr.write("usage: miku-confluence [--version|--help|-h|operations list|operations describe <operation>|call <operation>]\n");
+  stderr.write("usage: miku-confluence [--version|--help|-h|config init|operations list|operations describe <operation>|call <operation>]\n");
   return 2;
 }
 
@@ -66,6 +68,11 @@ export async function main(
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) {
     stdout.write(helpText());
     return 0;
+  }
+  if (args.length === 2 && args[0] === "config" && args[1] === "init") {
+    const result = await initializeEnvTemplate(dependencies.workingDirectory ?? process.cwd());
+    writeJson(stdout, result);
+    return result.success ? 0 : 1;
   }
   if (args.length === 2 && args[0] === "operations" && args[1] === "list") {
     writeJson(stdout, listOperations());
@@ -139,13 +146,13 @@ async function runWorkflow(
   dependencies: CliDependencies,
 ): Promise<WorkflowExecutionEnvelope> {
   if (name !== "page.export-subtree") {
-    return {
-      schemaVersion: 1,
-      operation: "page.export-subtree",
-      kind: "workflow",
-      success: false,
-      diagnostics: [{ severity: "error", code: "OPERATION_NOT_IMPLEMENTED", message: "The operation is not implemented in this release.", operation: name }],
-    };
+    if (name === "snapshot.export-markdown") {
+      return runExportMarkdownWorkflow({ input, dryRun: options.dryRun, callPermissions });
+    }
+    if (name === "page.prepare-markdown-update") {
+      return runPrepareMarkdownUpdateWorkflow({ input, dryRun: options.dryRun, callPermissions });
+    }
+    return { schemaVersion: 1, operation: name, kind: "workflow", success: false, diagnostics: [{ severity: "error", code: "OPERATION_NOT_IMPLEMENTED", message: "The operation is not implemented in this release.", operation: name }] };
   }
   return runExportSubtreeWorkflow({
     input,

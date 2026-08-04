@@ -146,7 +146,7 @@ Confluence OpenAPIにはJavaScriptの安全な整数範囲を超え得る `int64
 ## 2026-08-03: transportはinjected fetchを必須にする
 
 理由:
-実テナントのcredentialやnetworkへ通常testが触れず、request構築・timeout・header・エラー処理を完全にfake transportで検証できるため。
+テナント（接続先Confluenceサイト）のcredentialやnetworkへ通常testが触れず、request構築・timeout・header・エラー処理を完全にfake transportで検証できるため。
 
 影響:
 adapter executorはfetch実装を引数で受ける。productionのCLI wiringはPhase 3で `globalThis.fetch` を明示注入する。normal redirectはmanual、retryはなしとし、environment permissionをadapterでも再検査する。
@@ -182,6 +182,115 @@ CLI bundle、import用runtime、npm packageでは失敗様式が異なり、cata
 
 影響:
 bundleはAPI faithful operationとWorkflowのcredential不要dry-runで確認する。runtimeはESM importとWorkflow dry-runで確認する。packageはJSON manifestを検査し、source archiveはcommitted `HEAD`からignored work areaに生成する。
+
+## 2026-08-04: Markdownはcomplete snapshotから作る派生ビューにする
+
+理由:
+Confluence storage形式にはMarkdownへ1対1に写らないmacroや拡張要素があり、変換結果を正本にすると復元不能な情報欠落を隠してしまうため。
+
+影響:
+`snapshot.export-markdown` はcompleteなAPI v2 snapshotだけを入力とし、ネットワーク・環境変数・credentialへ触れない。出力はpage ID主体のdirectory、`page.md`、machine-readable sidecar、copied attachmentだけで構成する。未対応storage要素は黙って削除せず、`confluence-storage` fenceとdiagnosticで明示し、`body.storage.xml`を正本として残す。
+
+## 2026-08-04: OpenAPIのcheckは取得時刻ではなく仕様内容を比較する
+
+理由:
+チェックごとに実行時刻を生成metadataへ埋め込むと、公式仕様が同一でも必ず差分になり、maintenance signalとして機能しないため。
+
+影響:
+`check:openapi` はcommitted generated fileの`retrievedAt`を保ったまま公式sourceからmetadataを再計算し、仕様内容の差分だけを検出する。`update:openapi`は明示的な更新時だけ新しい取得時刻を記録する。
+
+## 2026-08-04: Space/Pageの横断readはAPI忠実層へ追加する
+
+理由:
+subtree exportのための個別page取得だけでは、見えるSpaceの列挙、Spaceの確認、Space横断のPage検索を同じCLI契約で実行できないため。
+
+影響:
+`getSpaces`、`getSpaceById`、`getPages`、`getPagesInSpace`を一requestだけを行うREAD operationとして公開する。list responseのcursorを自動追跡せず、paginationは既存のAPI faithful / Workflow層の境界を維持する。OpenAPIの`int64` filter arrayはJavaScript numberへ変換せずdecimal stringで受け、同じ名前のrepeated query parameterで送る。
+
+## 2026-08-04: Labelのdiscoverとlabel-page readを一対にする
+
+理由:
+label IDを必要とする`GET /labels/{id}/pages`だけでは、呼出し側が安全なlabel IDを発見できず、API v2のlabel絞込みを完結できないため。
+
+影響:
+`getLabels`と`getLabelPages`を同時にREAD operationとして公開する。前者のOpenAPIにある`sort`のschema anomalyは`LabelSortOrder`へreviewed overrideし、label IDと`space-id` filterはdecimal stringを維持する。`getLabelPages`はOpenAPIのmaxItems 100をrequest builderで検証する。
+
+## 2026-08-04: Page/Space label relationを独立したread operationにする
+
+理由:
+label一覧からPageを探すだけでなく、既知のPageまたはSpaceにどのlabelが付いているかを、responseを過剰に取得せず確認する必要があるため。
+
+影響:
+`getPageLabels`と`getSpaceLabels`を一requestだけを行うREAD operationとして追加する。endpoint固有のprefix enumは公式schemaを保ち、両endpointのsource `sort` schema anomalyだけを`LabelSortOrder`のreviewed overrideで補正する。list cursorは他のAPI-faithful listと同様に自動追跡しない。
+
+## 2026-08-04: Attachment/Label relationも対称なread operationにする
+
+理由:
+snapshot exportで取得済みのattachment metadataからlabelを確認し、labelから関連attachmentを列挙するためには、双方を同じAPI-faithful contractで公開する必要があるため。
+
+影響:
+`getAttachmentLabels`と`getLabelAttachments`を一requestだけを行うREAD operationとして追加する。前者のsource `sort` schema anomalyは`LabelSortOrder`へreviewed overrideし、後者は公式`AttachmentSortOrder`を使う。接続先サイトにattachmentがない場合でも、labelからattachmentのlistをlive smoke対象とする。
+
+## 2026-08-04: BlogpostはPageと同じread-only基礎操作から追加する
+
+理由:
+ConfluenceのblogpostはPageとは別resourceだが、一覧でIDを発見して個別本文を取得する基本利用は同じであり、独自のWorkflowを先に作る必要がないため。
+
+影響:
+`getBlogPosts`と`getBlogPostById`を一requestだけを行うREAD operationとして追加する。blogpost IDとspace ID filterはdecimal stringとして保持し、body formatを含むofficial query schemaは変換せず公開する。blogpostのexport/Markdown変換/書込みは別Phaseまで開始しない。
+
+## 2026-08-04: Blogpost/Label relationをread-only content coverageの終端にする
+
+理由:
+Page、Blogpost、Attachment、Labelの主要な発見・分類関係が揃えば、Issue #3へ進む前のread-only content coverageとして十分だから。
+
+影響:
+`getBlogPostLabels`と`getLabelBlogPosts`を一requestだけを行うREAD operationとして追加する。Blogpost labelのsource `sort` schema anomalyは`LabelSortOrder`へreviewed overrideする。Phase 14のCustom Content基礎read後は、新しいWorkflow要件がない限りlikes、comments、properties、versionsなどへcoverageを拡張しない。
+
+## 2026-08-04: Custom Content基礎readでread-only拡張を終了する
+
+理由:
+type指定listとID getがあればCustom Contentの基礎発見は可能であり、space専用listや各relationを先に網羅することはIssue #3のMarkdown更新に寄与しないため。
+
+影響:
+`getCustomContentByType`と`getCustomContentById`を一requestだけを行うREAD operationとして追加する。global listが`space-id`を受けるため`getCustomContentByTypeInSpace`はdeferredとする。likes、comments、properties、versions、classification、operations、残るCustom Content relationは具体的Workflow要件まで追加せず、次はwritable subsetの規範化へ移る。
+
+## 2026-08-04: writable profile v1は完全bodyをfail closedで判定する
+
+理由:
+Markdownで変更した箇所だけをStorage XMLへ差し戻す安全なfragment patch APIはなく、未対応macroやlayoutを含むbodyを部分的に再生成すると、正本の情報を黙って失う可能性があるため。
+
+影響:
+`miku-confluence.markdown-storage-profile/v1`はparagraph、heading、基本inline、単純list/quote/code/table、credentialなしのabsolute HTTPS linkだけを双方向対象にする。完全なbase Storage bodyのどこかに未対応要素、属性、内部Page参照、attachment、imageがあればpage全体をexport-onlyにする。先頭H1は現titleとの照合用envelopeであり、title変更は行わない。
+
+## 2026-08-04: update準備は構造同値性とcontent-addressed planで判定する
+
+理由:
+Markdown marker、blank line、XML aliasの違いを更新と誤認せず、同時にlink target、code、list、tableなどの意味の欠落を文字列比較より厳しく検出する必要があるため。
+
+影響:
+versioned normalized treeで`M0`対`Mw`と`Mw`対`Mc`を比較する。前者が同値ならno-op、後者がmaterial differenceまたはinvalidならblockedとする。artifactはexact byte SHA-256、normalized treeとplanはRFC 8785 canonical JSONのSHA-256で結び、planにはtimestamp、absolute path、credentialを含めない。Phase 16はこの契約をoffline実装し、PUTはPhase 17以降まで追加しない。
+
+## 2026-08-04: tenantは初出で接続先Confluenceサイトと併記する
+
+理由:
+SaaS内部用語だけでは、利用者が普段意識しているAtlassian siteとの対応が分かりにくいため。
+
+影響:
+文書の初出では「テナント（接続先Confluenceサイト）」と書き、同じ文脈の後続では「接続先サイト」と短縮する。
+
+## 2026-08-04: Phase 16のprepareはlocal-onlyのimmutable review artifactに固定する
+
+理由:
+MarkdownからStorage XMLへの表現変換と、実際の接続先Confluenceサイトへのmutationを
+同一操作にすると、変換の妥当性確認と認証・競合・確認の安全性を独立に検証できないため。
+
+影響:
+`page.prepare-markdown-update` はcomplete snapshotとnon-symbolic-link working
+Markdownだけを読み、atomicな新規output directoryへplanとreview artifactを作る。
+`update`、`no-op`、`blocked`を判定するが、環境変数、credential、fetch、network、PUTを
+使用しない。next phaseの`api.v2.updatePage`はfake transportでmutation permissionと
+confirmationを先に固め、実際のapplyはその後のPhase 18まで分離する。
 
 ## Harness Operations Decisions
 

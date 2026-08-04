@@ -12,29 +12,45 @@ update_when:
 
 # Implementation Plan
 
-## 1. 最初の到達点
+## 1. 現在位置と次の到達点
 
-最初の利用可能な実装マイルストーンは、GitHub Issue #4 のread-only Workflow `page.export-subtree` とする。その前段として、Workflowが利用するConfluence REST API v2忠実操作を実装する。
+Phase 0–16で、GitHub Issue #4のread-only `page.export-subtree`、Issue #2の
+offline `snapshot.export-markdown`、Confluence REST API v2のread-only忠実操作
+20件を実装・検証した。API responseとStorage XMLを正本として保存し、Markdownは
+派生ビューとして扱う基盤に加え、writable profile、構造同値性、update planの
+規範契約と、local-only `page.prepare-markdown-update` まで完成している。
 
-指定したroot page自身とpage配下の子孫pageをConfluence Cloud REST API v2から取得し、page ID主体のローカルsnapshotとして保存する。Markdown変換はこのsnapshotを入力とする後続Issue #2で実装する。
+次の実装マイルストーンはIssue #3のAPI v2忠実update操作と書込み安全基盤である。
+Phase 16のprepare artifactを入力に、review済みpolicy、mutation permission、
+confirmation、safe dry-runをfake transportで固める。remote updateのWorkflow適用は
+さらに後続Phaseまで行わない。
 
 ```text
-Atlassian公式OpenAPI
-  -> API v2忠実層
-      -> api.v2.getPageById
-      -> api.v2.getPageDirectChildren
-      -> api.v2.getPageAttachments
-      -> api.v2.getAttachmentById
-          -> Workflow層
-              -> page.export-subtree (#4)
-                  -> API v2 snapshot
-                      -> storage-to-markdown (#2)
-                          -> Markdown-to-Confluence (#3、書込み安全設計後)
+Confluence Storage XML X0（正本）
+  -> API v2 snapshot
+      -> Markdown M0（派生ビュー）
+          -> 人間が編集したMarkdown Mw
+              -> offline prepare
+                  -> 候補Storage XML Xc
+                  -> preview Markdown Mc
+                  -> 差分・構造同値性・immutable plan digest
+                      -> reviewed apply
+                          -> version / X0 digest再検証
+                          -> api.v2.updatePage
+                          -> 再取得したStorage XML X1（新しい正本）
+                          -> accepted Markdown Ma（検証用派生ビュー）
 ```
 
-この順序により、単一API call、複数callの合成、API準拠データの保存、表現変換を分離する。
+API v2忠実層、Workflow層、filesystem artifact、表現変換は引き続き分離する。
+read-only API coverageは全endpoint網羅を目的にせず、Phase 13のBlogpost label
+relationとPhase 14のCustom Content基礎readで一区切りにする。likes、comments、
+properties、versions、classificationなどは、具体的なWorkflow要件が出るまで拡張しない。
 
-## 2. 製品境界とこのマイルストーンの範囲
+Storage XMLは常に正本であり、Markdown、候補Storage XML、PUT request bodyは
+再取得後のStorage XMLに置き換わるまで正本ではない。deleteはこのロードマップに
+含めない。
+
+## 2. 製品境界と段階的な実装範囲
 
 このリポジトリの製品範囲は `miku-confluence` CLI本体である。CLI、Product Core、Confluence REST API v2 Adapter、Workflow、import可能なruntime、bundleを含む。
 
@@ -54,13 +70,17 @@ Atlassian公式OpenAPI
 - 安全上限、部分失敗、完全性、上書き防止
 - fixture、fake HTTP server、golden snapshotによる自動テスト
 - CLI bundle、runtime bundle、source archiveへ進めるためのbuild基盤
+- writable Markdown/Storage subsetと構造同値性の規範契約
+- credential不要のMarkdown update prepareとimmutable plan artifact
+- reviewed permission、version/digest競合防止、再取得検証付きPage update
+- update Workflow安定後のreviewed Page create
 
-### 実装しない
+### このロードマップでは実装しない
 
-- storage形式とMarkdownの相互変換
-- Confluenceへのcreate、update、delete
+- Confluence pageのdelete、space delete、attachment delete
+- arbitrary Storage XML merge、自動競合解消、write requestの自動retry
 - Jira、MCP、Agent Skill、Web UI
-- CIから実テナントへ接続するテスト
+- CIからテナント（接続先Confluenceサイト）へ接続するテスト
 - OAuth 2.0 (3LO)。公開配布前に再評価する
 
 ## 3. 固定する公開契約
@@ -72,12 +92,28 @@ Atlassian公式OpenAPI
 - `api.v2.<operationId>`: 公式OpenAPIの1 operationを原則1 HTTP requestとして公開する忠実層
 - product Workflow: 複数のAPI operation、pagination、filesystem操作を安全上限付きで合成する層
 
-初期のAPI v2忠実操作は次とする。
+実装済みのAPI v2忠実操作は次とする。
 
 - `api.v2.getPageById`
 - `api.v2.getPageDirectChildren`
 - `api.v2.getPageAttachments`
 - `api.v2.getAttachmentById`
+- `api.v2.getPages`
+- `api.v2.getPagesInSpace`
+- `api.v2.getSpaces`
+- `api.v2.getSpaceById`
+- `api.v2.getLabels`
+- `api.v2.getLabelPages`
+- `api.v2.getPageLabels`
+- `api.v2.getSpaceLabels`
+- `api.v2.getAttachmentLabels`
+- `api.v2.getLabelAttachments`
+- `api.v2.getBlogPosts`
+- `api.v2.getBlogPostById`
+- `api.v2.getBlogPostLabels`
+- `api.v2.getLabelBlogPosts`
+- `api.v2.getCustomContentByType`
+- `api.v2.getCustomContentById`
 
 初期のWorkflow操作は `page.export-subtree` とする。API忠実操作の命名は公式`operationId`を保持し、Workflowはmiku-confluence固有の目的名を使用する。
 
@@ -209,6 +245,22 @@ export/
 | `api.v2.getPageDirectChildren` | `getPageDirectChildren` | `GET /wiki/api/v2/pages/{id}/direct-children` |
 | `api.v2.getPageAttachments` | `getPageAttachments` | `GET /wiki/api/v2/pages/{id}/attachments` |
 | `api.v2.getAttachmentById` | `getAttachmentById` | `GET /wiki/api/v2/attachments/{id}` |
+| `api.v2.getPages` | `getPages` | `GET /wiki/api/v2/pages` |
+| `api.v2.getPagesInSpace` | `getPagesInSpace` | `GET /wiki/api/v2/spaces/{id}/pages` |
+| `api.v2.getSpaces` | `getSpaces` | `GET /wiki/api/v2/spaces` |
+| `api.v2.getSpaceById` | `getSpaceById` | `GET /wiki/api/v2/spaces/{id}` |
+| `api.v2.getLabels` | `getLabels` | `GET /wiki/api/v2/labels` |
+| `api.v2.getLabelPages` | `getLabelPages` | `GET /wiki/api/v2/labels/{id}/pages` |
+| `api.v2.getPageLabels` | `getPageLabels` | `GET /wiki/api/v2/pages/{id}/labels` |
+| `api.v2.getSpaceLabels` | `getSpaceLabels` | `GET /wiki/api/v2/spaces/{id}/labels` |
+| `api.v2.getAttachmentLabels` | `getAttachmentLabels` | `GET /wiki/api/v2/attachments/{id}/labels` |
+| `api.v2.getLabelAttachments` | `getLabelAttachments` | `GET /wiki/api/v2/labels/{id}/attachments` |
+| `api.v2.getBlogPosts` | `getBlogPosts` | `GET /wiki/api/v2/blogposts` |
+| `api.v2.getBlogPostById` | `getBlogPostById` | `GET /wiki/api/v2/blogposts/{id}` |
+| `api.v2.getBlogPostLabels` | `getBlogPostLabels` | `GET /wiki/api/v2/blogposts/{id}/labels` |
+| `api.v2.getLabelBlogPosts` | `getLabelBlogPosts` | `GET /wiki/api/v2/labels/{id}/blogposts` |
+| `api.v2.getCustomContentByType` | `getCustomContentByType` | `GET /wiki/api/v2/custom-content` |
+| `api.v2.getCustomContentById` | `getCustomContentById` | `GET /wiki/api/v2/custom-content/{id}` |
 | Workflow内のbinary取得 | API responseのdownload link | same-origin download |
 | pagination | 各list operation | `Link: ...; rel="next"` と `_links.next` |
 
@@ -431,6 +483,261 @@ test/
 - API忠実操作とWorkflow操作の双方をbundleから実行できる
 - secret候補を含む生成物検査が通る
 
+### Phase 7: offline snapshot-to-Markdown
+
+成果物:
+
+- completeなAPI v2 snapshotだけを入力にする `snapshot.export-markdown`
+- page ID主体の `page.md` と機械可読sidecar
+- supported storage XML要素のMarkdown変換
+- 未対応macro・要素を明示fallbackとdiagnosticsへ残す処理
+- attachment binaryのID主体copy
+
+完了ゲート:
+
+- network、環境変数、credentialに触れずに変換できる
+- incomplete snapshotを拒否する
+- storage XMLの未対応要素を黙って削除しない
+- bundleとruntimeの双方からdry-runおよび変換を検証する
+
+### Phase 8: Space/Pageの基礎read-only coverage
+
+成果物:
+
+- `api.v2.getSpaces` と `api.v2.getSpaceById`
+- `api.v2.getPages` と `api.v2.getPagesInSpace`
+- OpenAPI `int64` path IDおよびfilter配列をdecimal stringとして扱うschema override
+- 各operationのone-request conformance、bundle dry-run、user-authorized read-only live smoke
+
+完了ゲート:
+
+- list operationがcursorを自動追跡せず一つのresponse pageだけを返す
+- int64 filter配列をJavaScript numberへ変換せず、repeated query parameterとして送る
+- 実装済み8操作がcatalogでexecutableとして公開される
+- response本文やcredentialを保存・表示しないlive smokeが成功する
+
+### Phase 9: Label discoveryとlabel-page read-only coverage
+
+成果物:
+
+- `api.v2.getLabels` と `api.v2.getLabelPages`
+- `LabelSortOrder`のOpenAPI schema anomalyに対するreviewed schema override
+- label IDおよびspace ID filterをdecimal stringとして扱うschema override
+- 各operationのone-request conformance、bundle dry-run、user-authorized read-only live smoke
+
+完了ゲート:
+
+- `getLabels`はreadable labelを一cursor pageだけ返し、label IDを次のcaller inputとして公開する
+- `getLabelPages`はlabel IDをpathへ安全にencodeし、optional `space-id` filterの上限100を検証する
+- label/page listingのresponse cursorを自動追跡しない
+- response本文やcredentialを保存・表示しないlive smokeが成功する
+
+### Phase 10: Page/Space label relation read-only coverage
+
+成果物:
+
+- `api.v2.getPageLabels` と `api.v2.getSpaceLabels`
+- source `sort` schema anomalyに対する共通の`LabelSortOrder` override
+- page ID/space IDをdecimal stringとして扱うpath schema override
+- 各operationのone-request conformance、bundle dry-run、user-authorized read-only live smoke
+
+完了ゲート:
+
+- PageとSpaceからそれぞれ一cursor pageのlabel relationを取得できる
+- endpoint固有のprefix enumと共通のlabel sort enumを検証する
+- label relationのresponse cursorを自動追跡しない
+- response本文やcredentialを保存・表示しないlive smokeが成功する
+
+### Phase 11: Attachment/Label relation read-only coverage
+
+成果物:
+
+- `api.v2.getAttachmentLabels` と `api.v2.getLabelAttachments`
+- attachment labelのsource `sort` schema anomalyに対する`LabelSortOrder` override
+- attachment ID/label IDをdecimal stringとして扱うpath schema override
+- 各operationのone-request conformance、bundle dry-run、可能な範囲のuser-authorized read-only live smoke
+
+完了ゲート:
+
+- attachment metadataから得たattachment IDで一cursor pageのlabel relationを取得できる
+- label IDで一cursor pageのattachment relationを取得できる
+- attachment labelのprefixとsort、label attachmentの`AttachmentSortOrder`を検証する
+- attachmentがない接続先サイトでもlabel attachment側をread-onlyで検証し、本文・ID・credentialを表示しない
+
+### Phase 12: Blogpost list/get read-only coverage
+
+成果物:
+
+- `api.v2.getBlogPosts` と `api.v2.getBlogPostById`
+- blogpost IDおよびspace ID filterをdecimal stringとして扱うschema override
+- 各operationのone-request conformance、bundle dry-run、可能な範囲のuser-authorized read-only live smoke
+
+完了ゲート:
+
+- Blogpostを一cursor pageだけ横断列挙できる
+- listで発見したblogpost IDを個別取得のpathへ安全に渡せる
+- storage body formatを含むofficial query schemaを検証する
+- blogpostがない接続先サイトでもlistをread-onlyで検証し、本文・ID・credentialを表示しない
+
+### Phase 13: Blogpost label relationでread-only content coverageを閉じる
+
+成果物:
+
+- `api.v2.getBlogPostLabels`
+- `api.v2.getLabelBlogPosts`
+- Blogpost IDとlabel IDをdecimal stringとして扱うschema override
+- `LabelSortOrder` anomalyのreviewed overrideとone-request conformance test
+
+完了ゲート:
+
+- BlogpostとLabelの双方向relationを一cursor pageずつ取得できる
+- list cursorを自動追跡せず、本文・ID・credentialをlive smoke出力へ表示しない
+- API忠実層へ追加するPage、Blogpost、Attachment、Labelの基礎read操作が揃う
+
+### Phase 14: Custom Content基礎readとread-only拡張の終了
+
+成果物:
+
+- `api.v2.getCustomContentByType`
+- `api.v2.getCustomContentById`
+- `api.v2.getCustomContentByTypeInSpace`はglobal listの`space-id`で代替できるためdeferred
+- custom content type、ID、body format、cursorのofficial schema mapping
+- read-only coverage一覧とdeferred operation一覧
+
+完了ゲート:
+
+- type指定でCustom Contentを一cursor page取得し、ID主体で個別取得できる
+- custom contentがない接続先サイトでもlistのHTTP契約をread-onlyで検証できる
+- likes、comments、properties、versions、classification、残るrelation APIを
+  「未実装」ではなく「具体的Workflow要件までdeferred」と文書化する
+- Phase 15以降に必要なAPI以外のread-only endpoint追加を停止する
+
+### Phase 15: Markdown/Storageの書込み可能subsetを規範化する
+
+成果物:
+
+- 書込み可能Markdown profileとStorage XML subsetのnormative contract
+- paragraph、heading、inline emphasis/code、list、quote、code block、external link、
+  simple tableの双方向mapping表
+- macro、layout、task、mention、embedded content、複雑table、未知`ac:*`/`ri:*`の
+  明示的な対象外規則
+- normalized Markdown構造と構造同値性のversioned schema
+- update plan、diagnostics、equivalence resultのJSON Schemaとfixture
+- page title、internal page link、attachment referenceの初期方針決定
+
+完了ゲート:
+
+- supported inputの `Mw -> Xc -> Mc` が構造的に同値になる
+- unsupportedまたはmixed Storage XMLはexport-onlyとしてfail closedになる
+- no-op editをmaterial changeと誤認しない
+- writable subset、正規化、artifact digestの契約が実装なしでも矛盾なく説明できる
+- [Markdown-to-Storage Update Workflow Study](docs/markdown-to-storage-update-study.md)の
+  open questionを初期実装に必要な範囲で解決する
+
+### Phase 16: offline Markdown update prepare
+
+Workflow名は `page.prepare-markdown-update` として固定した。
+
+成果物:
+
+- complete snapshotと人間編集済みMarkdownを入力にするcredential不要Workflow
+- candidate Storage XML `Xc`、preview Markdown `Mc`、human-readable diff
+- `Mw`対`Mc`のstructured equivalence result
+- page ID、base version、base Storage XML digest、全apply入力digestを含むimmutable plan
+- working Markdown `Mw`を変更・上書きしないatomic filesystem writer
+
+完了ゲート:
+
+- prepareは環境変数、credential、networkへ一切触れない
+- input snapshotがincomplete、page不一致、digest不一致、unsupported subsetなら失敗する
+- materialな`Mw`対`Mc`差分があるplanはapply-eligibleにならない
+- 同じ入力からbyte-identicalなplan digestを再生成できる
+- no-op editはremote update不要として明示される
+
+実装結果:
+
+- profile v1のMarkdown parser、normalized tree、Storage XML eligibility validatorと
+  canonical rendererを追加した
+- complete snapshotとregular working Markdownを検証し、stagingからatomicに
+  `update-plan.json` と全artifactを出力する
+- `update`、`no-op`、`blocked`を判定し、input digest mismatchは出力前に停止する
+- CLI、runtime、catalogをcredential不要のlocal `READ` operationとして接続し、
+  fake filesystemとfetch-canaryでnetwork非依存を検証する
+
+### Phase 17: API v2忠実update操作と書込み安全基盤
+
+成果物:
+
+- request bodyを扱うOpenAPI generator、catalog schema、request builder
+- `api.v2.updatePage` のreviewed policy overlay
+- mutation class `update`、local permission `UPDATE`、明示confirmation、safe dry-run
+- Authorizationやcandidate bodyをverboseへ漏らさないwrite diagnostics
+- 400、401、403、404、409相当、429、5xx、timeout、応答不明のfake transport test
+
+完了ゲート:
+
+- policy未登録、`UPDATE`未許可、confirmation不足ではcredential解決前に停止する
+- dry-runはmethod、sanitized path、body schema適合を示すがnetworkへ接続しない
+- `api.v2.updatePage`は一requestだけを行い、再取得や自動retryを隠さない
+- 接続先サイトへのPUTを行わずにCLI bundleとruntimeを検証できる
+
+### Phase 18: reviewed Markdown update apply
+
+仮のWorkflow名は `page.apply-markdown-update` とし、Phase 16のplan contractと同時に固定する。
+
+成果物:
+
+- unchanged planと明示されたplan digestだけを受理するapply Workflow
+- PUT直前のpage ID、current version、base Storage XML digest再検証
+- next versionを指定したcomplete candidate Storage XML update
+- PUT後のpage再取得、canonical Storage XML `X1`、Accepted Markdown `Ma`
+- `Mw`、`Mc`、`Ma`のpostcondition comparisonとattempt record
+
+完了ゲート:
+
+- plan、artifact、page version、Storage XML digestのいずれかが変わればPUT前に停止する
+- applyは`UPDATE` permissionとdigestに結び付いた明示承認を要求する
+- PUTの自動retryと自動mergeを行わない
+- PUT成功後も再取得とpostconditionが完了するまでsuccessにしない
+- postcondition divergenceはartifactを保存してunresolvedとして終了する
+- working Markdown `Mw`を上書きしない
+
+### Phase 19: Markdownからの新規Page作成
+
+Phase 18の更新Workflowがfake transportと限定live smokeで安定した後に着手する。
+
+成果物:
+
+- `api.v2.createPage` のreviewed policy overlay
+- 仮Workflow `page.prepare-markdown-create` と `page.apply-markdown-create`
+- space ID、parent page ID、title、candidate Storage XMLのimmutable create plan
+- 作成後に割り当てられたpage ID、canonical Storage XML、Accepted Markdownの保存
+
+完了ゲート:
+
+- createもoffline prepareとreviewed applyを分離する
+- `UPDATE`または別途固定した`CREATE` permissionと明示承認を要求する
+- parent、space、title、bodyをplan digestへ含め、apply時の差替えを拒否する
+- 作成後の再取得結果を正本として保存する
+
+### Phase 20: 限定live write検証と配布準備
+
+成果物:
+
+- 利用者が明示した専用scratch pageだけを対象とするlive write runbook
+- no-op、正常update、version競合、base digest競合、server normalizationの確認
+- 必要なら専用spaceでのcreate smokeと作成artifactの記録
+- README、CLI contract、security、operation mapping、troubleshootingの同期
+- package/bundle/runtime/source archiveとsecret scanの最終検査
+
+完了ゲート:
+
+- 通常testとCIは引き続き接続先サイトへ接続しない
+- live writeは対象page ID、plan digest、permission、approvalを実行前に表示する
+- deleteを実行・公開しない
+- build、test、CLI/runtime smoke、package manifest、OpenAPI checkが成功する
+- Issue #3のMarkdown updateを利用者が文書だけで安全に再現できる
+
 ## 8. テスト戦略
 
 ### unit
@@ -445,29 +752,66 @@ test/
 - API JSON保持とstorage文字列抽出
 - snapshot path、manifest、complete判定
 - attachment filename/media typeから安全な拡張子を選ぶ処理
+- Markdown writable profileとStorage XML subsetの双方向mapping
+- normalized Markdown構造、構造同値性、material/format-only差分分類
+- update/create plan digest、artifact tamper、no-op判定
+- write operationのpermission、confirmation、body schema、redaction
 
 ### integration
 
-- in-process fake HTTP serverを利用し、実テナントへ接続しない
+- in-process fake HTTP serverを利用し、接続先サイトへ接続しない
 - 各初期API v2忠実操作のmethod、URL、query encoding、status、safe header、body
 - list APIが既定で1 cursor pageだけを取得すること
 - rootのみ、3階層、複数cursor、attachmentsありのgolden export
 - 途中の403/404/429/5xx、timeout、download途中切断
 - 既存出力、上限到達、非page child、未知APIフィールド
 - CLI stdin/stdout/stderr/exit code
+- offline prepareのdeterministic artifact一式とworking Markdown非上書き
+- apply直前のversion/digest競合、PUT後再取得、server normalization、postcondition divergence
+- uncertain responseを含むwrite failureで自動retryしないこと
 
 ### optional live smoke
 
-実テナントへのread-only smokeは通常testから分離し、利用者が明示的に実行した場合だけ環境変数から接続する。fixtureやlogへresponse本文と認証情報を保存しない。
+接続先サイトへのread-only smokeは通常testから分離し、利用者が明示的に実行した場合だけ環境変数から接続する。fixtureやlogへresponse本文と認証情報を保存しない。
 
-## 9. #4完了後の順序
+write smokeはPhase 20まで実行しない。実行時も利用者が明示したscratch pageまたは専用spaceだけを対象にし、操作、対象ID、plan digest、permission、approvalを事前に固定する。通常test、CI、package smokeはfake transportだけを使う。
 
-1. #2: snapshot fixtureだけを入力にstorage-to-Markdown変換を実装する
-2. 公式OpenAPIと同じ忠実層の規則で、Space、Pageの残りのread-only operation coverageを拡張する
-3. #3: Markdown-to-storageとcreate/updateをdry-run、WRITE許可、version競合防止付きで追加する
-4. deleteは独立した破壊操作確認設計後に扱う
-5. `miku-confluence-skills`、MCP、Jiraは別途設計し、このリポジトリのCLI実装へ含めない
+## 9. 今後の実装順と移行ゲート
 
-## 10. 着手単位
+1. Phase 13でBlogpost/Labelの双方向relationを追加する。
+2. Phase 14でCustom Contentの基礎readを追加し、read-only endpoint拡張を停止する。
+3. Phase 15でwritable subset、構造同値性、plan schemaを規範化する。この契約が完成するまでwrite operationへ着手しない。
+4. Phase 16でoffline prepareを完成させる。`Mw -> Xc -> Mc`のmaterial差分がゼロでない限りapply-eligibleにしない。
+5. Phase 17でAPI忠実`updatePage`と書込みpermission基盤をfake transportだけで実装する。
+6. Phase 18でreviewed apply、競合検出、再取得、postcondition検証を実装する。
+7. Phase 19でupdateと同じprepare/apply境界を使うPage createを追加する。
+8. Phase 20で利用者指定scratch pageに限定したlive write smokeと配布準備を行う。
 
-Phase 0の契約文書、JSON Schema、最小fixture、Phase 1のpackage scaffold・固定OpenAPI metadata・reviewed policy overlay・metadata CLI、Phase 2のAPI v2忠実executor・環境変数設定・Basic認証・HTTP transport・エラー正規化、Phase 3の初期4 API v2 operationのCLI接続・call-level permission・dry-run・bounded cursor iterator、Phase 4のattachmentなし `page.export-subtree` BFS・page ID snapshot・staging writer、Phase 5のattachment metadata cursor・same-origin initial download・redirect credential分離・streaming byte上限・partial snapshot、Phase 6のCLI bundle／runtime import smoke／package manifest検査／committed HEAD source archive生成は作成済みである。次の実装作業はIssue #2のMarkdown変換である。merge後のread-only live smokeは利用者指定のroot page IDと出力先でのみ実行する。
+移行ゲート:
+
+- Phase 14 -> 15: deferred API一覧が合意され、無目的なread coverage追加が止まっている
+- Phase 15 -> 16: writable subsetと構造同値性がfixtureで規範化されている
+- Phase 16 -> 17: offline prepareがcredential/network非依存で決定的に動く
+- Phase 17 -> 18: write permission、confirmation、body redaction、失敗契約がfake transportで通る
+- Phase 18 -> 19: updateの競合・再取得・postcondition処理が安定している
+- Phase 19 -> 20: live mutation以外の全検証がoffline/fake transportで完了している
+
+delete、arbitrary Storage XML merge、自動競合解消、自動retry、working Markdown上書きは全Phaseで対象外とする。`miku-confluence-skills`、MCP、Jiraは別製品・別レイヤーのままで、このCLI計画へ含めない。
+
+## 10. 次の着手単位
+
+現在のworking treeにはPhase 11–16の実装、規範契約、検証結果があり、次の新規実装単位はPhase 17である。
+
+Phase 17の着手順:
+
+1. OpenAPI metadataのrequest bodyをcatalog schemaとrequest builderへ取り込む。
+2. `api.v2.updatePage` をreviewed policy overlayへ追加し、`UPDATE` permissionと
+   explicit confirmationをcredential解決より前に検査する。
+3. mutation-safe dry-runを追加し、method、sanitized path、body schema適合だけを
+   networkなしで返す。
+4. fake transportで400、401、403、404、409相当、429、5xx、timeout、応答不明の
+   normalized diagnosticsを検証する。
+5. API faithful operationは一requestだけを行い、再取得、retry、plan artifactの
+   読込み、working Markdown変更を実装しない。
+6. Phase 17では接続先サイトへのPUTを行わず、Phase 18のreviewed applyに必要な
+   safety contractだけを固定する。

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "miku-confluence.markdown-update-plan/v1",
+  "profileVersion": "miku-confluence.markdown-storage-profile/v1",
+  "page": {
+    "id": "300",
+    "title": "Macro page",
+    "status": "current",
+    "baseVersion": 1
+  },
+  "source": {
+    "snapshotSchemaVersion": "miku-confluence.export/v1",
+    "openApiSha256": "c4bd1ed570f21cd6dee2360d9cda0d5aa09933233491c8286d60cc4fa16c5df5"
+  },
+  "artifacts": {
+    "baseStorage": { "path": "artifacts/base.storage.xml", "sha256": "0edb53e257fe1a79f779c2bef24b7e2da420523ec61e8e0901094d81280f3565" },
+    "initialMarkdown": { "path": "artifacts/initial.md", "sha256": "316a96741f81134996795a91f2eed6aa40b381ec9ee0de41b9998b850031545a" },
+    "workingMarkdown": { "path": "artifacts/working.md", "sha256": "6da605dd148bd49175cb3cc699d92589a0e1c0185b2e490d74116a9adaafe6ca" },
+    "diagnostics": { "path": "artifacts/diagnostics.json", "sha256": "e1c46d999d0ba596b8caa5da09d1db600e4e3dceb420c3301aeedf8024b2e420" }
+  },
+  "assessment": {
+    "generation": "blocked",
+    "baseChange": "unknown",
+    "roundTrip": "not-run",
+    "applyAction": "blocked",
+    "applyEligible": false,
+    "blockerCount": 1
+  },
+  "safety": {
+    "requiredPermission": "UPDATE",
+    "confirmation": "plan-digest",
+    "automaticRetry": false,
+    "automaticMerge": false
+  },
+  "planDigest": {
+    "algorithm": "sha256",
+    "canonicalization": "RFC8785",
+    "value": "1129321c71bd8058cc33e7a4eb67cbd31c8eda900db887d4154b398ac72fb90f"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/markdown-update-diagnostics.schema.json",
+  "title": "miku-confluence Markdown update diagnostics v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profileVersion", "pageId", "eligible", "summary", "items"],
+  "properties": {
+    "schemaVersion": {
+      "const": "miku-confluence.markdown-update-diagnostics/v1"
+    },
+    "profileVersion": {
+      "const": "miku-confluence.markdown-storage-profile/v1"
+    },
+    "pageId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "eligible": { "type": "boolean" },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["info", "warning", "error", "blockers"],
+      "properties": {
+        "info": { "type": "integer", "minimum": 0 },
+        "warning": { "type": "integer", "minimum": 0 },
+        "error": { "type": "integer", "minimum": 0 },
+        "blockers": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/item" }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "code", "message", "blocking"],
+      "properties": {
+        "severity": { "enum": ["info", "warning", "error"] },
+        "code": {
+          "enum": [
+            "INVALID_SNAPSHOT",
+            "PAGE_ID_MISMATCH",
+            "TITLE_CHANGE_NOT_SUPPORTED",
+            "SOURCE_DIGEST_MISMATCH",
+            "INVALID_MARKDOWN",
+            "INVALID_STORAGE_XML",
+            "UNSUPPORTED_MARKDOWN_NODE",
+            "UNSUPPORTED_STORAGE_NODE",
+            "UNSUPPORTED_STORAGE_ATTRIBUTE",
+            "UNRESOLVED_REFERENCE",
+            "UNSAFE_EXTERNAL_LINK",
+            "LIST_NESTING_LIMIT",
+            "TABLE_SHAPE_UNSUPPORTED",
+            "ROUND_TRIP_MATERIAL_DIFFERENCE",
+            "ROUND_TRIP_INVALID",
+            "ROUND_TRIP_FORMATTING_NORMALIZED",
+            "NO_MATERIAL_CHANGE"
+          ]
+        },
+        "message": { "type": "string", "minLength": 1 },
+        "blocking": { "type": "boolean" },
+        "artifactRole": {
+          "enum": [
+            "base-storage",
+            "initial-markdown",
+            "working-markdown",
+            "candidate-storage",
+            "preview-markdown",
+            "equivalence",
+            "diff",
+            "plan"
+          ]
+        },
+        "nodePath": { "type": "string", "pattern": "^\\$" }
+      }
+    }
+  }
+}

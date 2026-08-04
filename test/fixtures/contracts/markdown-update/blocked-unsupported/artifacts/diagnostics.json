@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "miku-confluence.markdown-update-diagnostics/v1",
+  "profileVersion": "miku-confluence.markdown-storage-profile/v1",
+  "pageId": "300",
+  "eligible": false,
+  "summary": { "info": 0, "warning": 0, "error": 1, "blockers": 1 },
+  "items": [
+    {
+      "severity": "error",
+      "code": "UNSUPPORTED_STORAGE_NODE",
+      "message": "The complete base body contains a macro outside writable profile v1.",
+      "blocking": true,
+      "artifactRole": "base-storage",
+      "nodePath": "$[0]"
+    }
+  ]
+}

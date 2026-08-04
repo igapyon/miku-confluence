@@ -11,12 +11,12 @@ operations without hiding or changing their meaning.
 
 ## Source snapshot
 
-Checked on 2026-08-03:
+Checked on 2026-08-04:
 
 | Field | Value |
 | --- | --- |
 | Source | `https://dac-static.atlassian.com/cloud/confluence/openapi-v2.v3.json` |
-| Retrieved at | `2026-08-03T13:38:49Z` |
+| Retrieved at | `2026-08-04T00:14:54.111Z` |
 | OpenAPI | `3.0.3` |
 | `info.version` | `2.0.0` |
 | SHA-256 | `c4bd1ed570f21cd6dee2360d9cda0d5aa09933233491c8286d60cc4fa16c5df5` |
@@ -51,14 +51,17 @@ operation.
 Workflow names are owned by miku-confluence and do not claim to be Atlassian
 operation IDs.
 
-Initial workflow:
+Implemented workflows:
 
 ```text
 page.export-subtree
+snapshot.export-markdown
 ```
 
-It composes API faithful operations, a bounded cursor iterator, traversal, and
-filesystem output.
+`page.export-subtree` composes API faithful operations, a bounded cursor
+iterator, traversal, and filesystem output. `snapshot.export-markdown` consumes
+only a finalized local snapshot; it makes no API call and requires no
+configuration or credential.
 
 ## Generated metadata
 
@@ -227,7 +230,13 @@ The full mutable OpenAPI source is not required during ordinary build. The
 repository keeps the generated subset and provenance needed for reproducible
 implementation and review.
 
-## Initial coverage
+`npm run check:openapi` retrieves the official source and compares its generated
+metadata while retaining the committed `retrievedAt` provenance timestamp. A
+timestamp-only refresh therefore does not create a false source-change result;
+`npm run update:openapi` records a new timestamp when a maintainer intentionally
+regenerates the committed file.
+
+## Implemented coverage
 
 | Operation | Coverage | Permission | Workflow use |
 | --- | --- | --- | --- |
@@ -235,10 +244,43 @@ implementation and review.
 | `api.v2.getPageDirectChildren` | implemented; Phase 3 | READ | subtree discovery |
 | `api.v2.getPageAttachments` | implemented; Phase 3 | READ | attachment discovery |
 | `api.v2.getAttachmentById` | implemented; Phase 3 | READ | full attachment metadata |
+| `api.v2.getAttachmentLabels` | implemented; Phase 11 | READ | one cursor page of labels on one attachment |
+| `api.v2.getBlogPosts` | implemented; Phase 12 | READ | one cursor page of queryable blog posts |
+| `api.v2.getBlogPostById` | implemented; Phase 12 | READ | one blog post by ID |
+| `api.v2.getBlogPostLabels` | implemented; Phase 13 | READ | one cursor page of labels on one blog post |
+| `api.v2.getCustomContentByType` | implemented; Phase 14 | READ | one cursor page of one custom content type |
+| `api.v2.getCustomContentById` | implemented; Phase 14 | READ | one custom content item by ID |
+| `api.v2.getLabels` | implemented; Phase 9 | READ | one cursor page of visible labels |
+| `api.v2.getLabelAttachments` | implemented; Phase 11 | READ | one cursor page of attachments for one label |
+| `api.v2.getLabelBlogPosts` | implemented; Phase 13 | READ | one cursor page of blog posts for one label |
+| `api.v2.getLabelPages` | implemented; Phase 9 | READ | one cursor page for one label |
+| `api.v2.getPageLabels` | implemented; Phase 10 | READ | one cursor page of labels on one page |
+| `api.v2.getPages` | implemented; Phase 8 | READ | one cursor page of queryable pages |
+| `api.v2.getPagesInSpace` | implemented; Phase 8 | READ | one cursor page for one space |
+| `api.v2.getSpaces` | implemented; Phase 8 | READ | one cursor page of visible spaces |
+| `api.v2.getSpaceById` | implemented; Phase 8 | READ | one visible space by ID |
+| `api.v2.getSpaceLabels` | implemented; Phase 10 | READ | one cursor page of labels on one space |
 | `page.export-subtree` | implemented; Phase 4 | READ | bounded page-only filesystem snapshot |
+| `snapshot.export-markdown` | implemented; Phase 7 | READ | offline derived Markdown view of a complete snapshot |
 
-The initial policy records were created as `planned` in Phase 1 and changed to
-`implemented` in Phase 3 after faithful-request executor tests passed.
+The original four Page and Attachment policy records were created as `planned`
+in Phase 1 and changed to `implemented` in Phase 3 after faithful-request
+executor tests passed. The four Space/Page listing records were added and
+implemented in Phase 8 under the same executor and one-request contract.
+The Label discovery and label-page records were added and implemented in Phase 9;
+their label and space `int64` filters use the same decimal-string policy.
+The Page/Space label-relation records were added and implemented in Phase 10;
+their `sort` schema uses the same reviewed `LabelSortOrder` normalization.
+The Attachment/Label relation records were added and implemented in Phase 11;
+attachment label sort uses the same reviewed normalization, while label attachment
+sort retains the official `AttachmentSortOrder` schema.
+The Blogpost list/get records were added and implemented in Phase 12; their
+`int64` IDs and filters use the existing decimal-string policy.
+The Blogpost/Label relation records were added and implemented in Phase 13;
+Blogpost label sort uses the reviewed `LabelSortOrder` normalization.
+The Custom Content list/get records were added and implemented in Phase 14;
+their IDs and filters use the decimal-string policy. Further read-only coverage
+is deferred until a concrete Workflow requires it.
 `page.export-subtree` became executable in Phase 4 for page-only snapshots and
 in Phase 5 for attachment metadata and bounded binary export. Attachment links
 are never a caller input and are not preserved in snapshot metadata.

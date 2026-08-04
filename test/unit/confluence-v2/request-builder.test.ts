@@ -12,6 +12,10 @@ const contextResult = createConfluenceAccessContext({
 if (contextResult.ok === false) throw new Error("test context must be valid");
 const pageOperation = confluenceV2Operations.find((operation) => operation.operationId === "getPageById");
 if (pageOperation === undefined) throw new Error("page operation must be generated");
+const pagesOperation = confluenceV2Operations.find((operation) => operation.operationId === "getPages");
+if (pagesOperation === undefined) throw new Error("pages operation must be generated");
+const labelPagesOperation = confluenceV2Operations.find((operation) => operation.operationId === "getLabelPages");
+if (labelPagesOperation === undefined) throw new Error("label pages operation must be generated");
 
 describe("API request preparation", () => {
   it("uses the registered path template and repeated query encoding", () => {
@@ -52,5 +56,39 @@ describe("API request preparation", () => {
     expect(arbitraryHeader.ok).toBe(false);
     if (unsafeId.ok === true) return;
     expect(unsafeId.diagnostics[0]).toMatchObject({ code: "INVALID_INPUT", path: "$.path.id" });
+  });
+
+  it("keeps OpenAPI int64 filter arrays as decimal strings and enforces their item limit", () => {
+    const preciseIds = prepareApiRequest(contextResult.value, pagesOperation, {
+      query: { id: ["9007199254740993", "9007199254740995"] },
+    });
+    const tooManyIds = prepareApiRequest(contextResult.value, pagesOperation, {
+      query: { id: Array.from({ length: 251 }, () => "100") },
+    });
+
+    expect(preciseIds.ok).toBe(true);
+    if (preciseIds.ok === true) {
+      expect(preciseIds.value.url.searchParams.getAll("id")).toEqual(["9007199254740993", "9007199254740995"]);
+    }
+    expect(tooManyIds.ok).toBe(false);
+    if (tooManyIds.ok === false) expect(tooManyIds.diagnostics[0]).toMatchObject({ code: "INVALID_INPUT", path: "$.query.id" });
+  });
+
+  it("validates label-page int64 filters and maximum array length", () => {
+    const preciseSpaceIds = prepareApiRequest(contextResult.value, labelPagesOperation, {
+      path: { id: "10" },
+      query: { "space-id": ["9007199254740993"], sort: "title" },
+    });
+    const tooManySpaceIds = prepareApiRequest(contextResult.value, labelPagesOperation, {
+      path: { id: "10" },
+      query: { "space-id": Array.from({ length: 101 }, () => "100") },
+    });
+
+    expect(preciseSpaceIds.ok).toBe(true);
+    if (preciseSpaceIds.ok === true) {
+      expect(preciseSpaceIds.value.url.searchParams.get("space-id")).toBe("9007199254740993");
+    }
+    expect(tooManySpaceIds.ok).toBe(false);
+    if (tooManySpaceIds.ok === false) expect(tooManySpaceIds.diagnostics[0]).toMatchObject({ code: "INVALID_INPUT", path: "$.query.space-id" });
   });
 });

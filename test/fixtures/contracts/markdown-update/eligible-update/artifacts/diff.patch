@@ -1,0 +1,7 @@
+--- initial.md
++++ working.md
+@@
+-Original paragraph.
++## Writable profile
++
++Supported writable-profile content replaces the original paragraph.

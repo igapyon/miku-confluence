@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "miku-confluence.normalized-markdown/v1",
+  "profileVersion": "miku-confluence.markdown-storage-profile/v1",
+  "title": "Example page",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "children": [{ "type": "text", "value": "Writable profile" }]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        { "type": "text", "value": "Hello " },
+        { "type": "strong", "children": [{ "type": "text", "value": "strong" }] },
+        { "type": "text", "value": ", " },
+        { "type": "emphasis", "children": [{ "type": "text", "value": "emphasis" }] },
+        { "type": "text", "value": ", " },
+        { "type": "strike", "children": [{ "type": "text", "value": "strike" }] },
+        { "type": "text", "value": ", and " },
+        { "type": "inlineCode", "value": "code" },
+        { "type": "text", "value": "." },
+        { "type": "hardBreak" },
+        { "type": "text", "value": "Visit " },
+        {
+          "type": "link",
+          "destination": "https://www.atlassian.com/",
+          "children": [{ "type": "text", "value": "Atlassian" }]
+        },
+        { "type": "text", "value": "." }
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "start": null,
+      "items": [
+        { "children": [{ "type": "text", "value": "First item" }] },
+        {
+          "children": [{ "type": "text", "value": "Second item" }],
+          "nestedList": {
+            "type": "list",
+            "ordered": true,
+            "start": 1,
+            "items": [
+              { "children": [{ "type": "text", "value": "Nested item" }] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "blockQuote",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [{ "type": "text", "value": "Quoted paragraph." }]
+        }
+      ]
+    },
+    {
+      "type": "codeBlock",
+      "language": null,
+      "value": "literal <xml> & text"
+    },
+    { "type": "thematicBreak" },
+    {
+      "type": "table",
+      "header": {
+        "cells": [
+          { "children": [{ "type": "text", "value": "Name" }] },
+          { "children": [{ "type": "text", "value": "Value" }] }
+        ]
+      },
+      "rows": [
+        {
+          "cells": [
+            { "children": [{ "type": "text", "value": "One" }] },
+            { "children": [{ "type": "text", "value": "1" }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

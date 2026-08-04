@@ -23,28 +23,28 @@ interface SnapshotWriterPlanSuccess {
 
 export type SnapshotWriterPlanResult = SnapshotWriterPlanFailure | SnapshotWriterPlanSuccess;
 
-export async function planSnapshotOutput(outputDirectory: string): Promise<SnapshotWriterPlanResult> {
+export async function planSnapshotOutput(outputDirectory: string, operation = "page.export-subtree"): Promise<SnapshotWriterPlanResult> {
   const finalDirectory = resolve(outputDirectory);
   const currentDirectory = resolve(process.cwd());
   const userHome = resolve(homedir());
   if (dirname(finalDirectory) === finalDirectory || finalDirectory === currentDirectory || finalDirectory === userHome) {
-    return failure("UNSAFE_OUTPUT_PATH", "The snapshot output directory must not be the filesystem root, current directory, or user home.");
+    return failure("UNSAFE_OUTPUT_PATH", "The snapshot output directory must not be the filesystem root, current directory, or user home.", operation);
   }
 
   try {
     await lstat(finalDirectory);
-    return failure("OUTPUT_EXISTS", "The snapshot output directory already exists.");
+    return failure("OUTPUT_EXISTS", "The snapshot output directory already exists.", operation);
   } catch (error) {
-    if (!isNotFound(error)) return failure("FILESYSTEM_ERROR", "The snapshot output directory could not be inspected.");
+    if (!isNotFound(error)) return failure("FILESYSTEM_ERROR", "The snapshot output directory could not be inspected.", operation);
   }
 
   try {
     const parent = await lstat(dirname(finalDirectory));
     if (!parent.isDirectory() || parent.isSymbolicLink()) {
-      return failure("UNSAFE_OUTPUT_PATH", "The snapshot output parent must be a non-symbolic-link directory.");
+      return failure("UNSAFE_OUTPUT_PATH", "The snapshot output parent must be a non-symbolic-link directory.", operation);
     }
   } catch {
-    return failure("FILESYSTEM_ERROR", "The snapshot output parent must already exist and be accessible.");
+    return failure("FILESYSTEM_ERROR", "The snapshot output parent must already exist and be accessible.", operation);
   }
   return { ok: true, value: { outputDirectory, finalDirectory } };
 }
@@ -187,8 +187,8 @@ export const filesystemSnapshotStorage: SnapshotStoragePort = {
   create: SnapshotWriter.create,
 };
 
-function failure(code: string, message: string): SnapshotWriterPlanFailure {
-  return { ok: false, diagnostic: { severity: "error", code, message, operation: "page.export-subtree" } };
+function failure(code: string, message: string, operation: string): SnapshotWriterPlanFailure {
+  return { ok: false, diagnostic: { severity: "error", code, message, operation } };
 }
 
 function isNotFound(error: unknown): error is NodeJS.ErrnoException {

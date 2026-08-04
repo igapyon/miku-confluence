@@ -18,7 +18,8 @@ This repository owns:
 - Product Core and importable runtime
 - Confluence REST API v2 operation catalog and adapter
 - reviewed access policy
-- product Workflows such as `page.export-subtree`
+- product Workflows such as `page.export-subtree` and
+  `snapshot.export-markdown`
 - filesystem snapshot format
 - tests, bundles and source archive
 
@@ -37,8 +38,10 @@ Those may consume this product later but are not implemented here.
 The canonical remote source is the Confluence Cloud REST API v2 response. For
 page body preservation, `body.storage.value` is the canonical exported body.
 
-The primary initial artifact is the API v2 filesystem snapshot. Markdown is a
-derived representation produced later from that snapshot.
+The primary artifact is the API v2 filesystem snapshot. The implemented
+`snapshot.export-markdown` Workflow produces a derived Markdown representation
+from that snapshot without contacting Confluence. The snapshot remains
+canonical.
 
 This follows the miku main-application rule to identify the semantic center and
 not confuse a convenient derived view with the canonical source.
@@ -196,6 +199,6 @@ Do not delegate these product meanings to dependencies:
 - unknown API fields survive the faithful layer and snapshot
 - unsupported or omitted content is visible in diagnostics
 - credentials are absent from stdout, stderr, artifacts and fixtures
-- normal tests use no real tenant and no network
+- normal tests use no tenant (connected Confluence site) and no network
 - bundles exercise the same Product Core as source tests
 - README and docs distinguish CLI from future Skills/MCP products

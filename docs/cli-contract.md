@@ -14,6 +14,7 @@ and Web UI integrations are outside this contract.
 miku-confluence --version
 miku-confluence --help
 miku-confluence -h
+miku-confluence config init
 miku-confluence operations list
 miku-confluence operations describe <operation>
 miku-confluence call <operation> [--input <file|->]
@@ -35,6 +36,19 @@ It performs no configuration read and no network access.
 
 Writes plain-text usage to stdout. It performs no configuration read and no
 network access.
+
+### `config init`
+
+Writes one JSON result envelope and has no network access or credential read.
+It attempts to create a values-empty `.env` template in the current working
+directory with create-exclusive filesystem semantics and mode `0600`. The
+template contains the three required environment-variable names and a reminder
+that the caller must run `source .env` explicitly.
+
+When `.env` already exists (including as a symbolic link), the command leaves
+it untouched and returns `success: true` with `created: false`. It never reads,
+loads, merges, overwrites, or prints existing `.env` content. A filesystem
+creation failure returns a JSON failure envelope.
 
 ### `operations list`
 
@@ -83,6 +97,12 @@ Only an operation whose coverage is `implemented` can be called. Calling a
 known `planned` or `excluded` operation returns `OPERATION_NOT_IMPLEMENTED` as
 an input/usage failure without reading configuration, resolving credentials,
 accessing the network, or mutating the filesystem.
+
+`snapshot.export-markdown` is an implemented offline Workflow. It accepts a
+finalized API snapshot directory and a new output directory. Unlike
+`page.export-subtree`, it does not resolve environment configuration, access
+credentials, or contact Confluence. Its `READ` permission records that it reads
+the caller-selected local snapshot.
 
 ## Streams
 
@@ -276,6 +296,31 @@ A finalized partial snapshot is not a successful operation. It returns
 }
 ```
 
+## Snapshot-to-Markdown Workflow envelope
+
+```json
+{
+  "schemaVersion": 1,
+  "operation": "snapshot.export-markdown",
+  "kind": "workflow",
+  "success": true,
+  "result": {
+    "inputDirectory": "workplace/export-100",
+    "outputDirectory": "workplace/export-100-markdown",
+    "complete": true,
+    "counts": {
+      "pagesConverted": 1,
+      "pagesWithWarnings": 0,
+      "attachmentsCopied": 0
+    }
+  },
+  "diagnostics": []
+}
+```
+
+The full derived-artifact and storage-fallback contract is in
+[Snapshot-to-Markdown Format](markdown-export-format.md).
+
 ## Dry-run envelope
 
 Dry-run uses the selected operation's normal envelope with `success: true`,
@@ -334,6 +379,11 @@ Initial diagnostic codes:
 - `UNSUPPORTED_CHILD_CONTENT_TYPE`
 - `PARTIAL_SNAPSHOT`
 - `UNEXPECTED_ERROR`
+- `INVALID_SNAPSHOT`
+- `INVALID_ATTACHMENT_ARTIFACT`
+- `UNRESOLVED_PAGE_REFERENCE`
+- `UNRESOLVED_ATTACHMENT_REFERENCE`
+- `UNSUPPORTED_STORAGE_NODE`
 
 Diagnostic messages are stable summaries, not raw exception dumps. Stack
 traces are never part of normal stdout.

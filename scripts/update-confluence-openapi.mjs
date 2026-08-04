@@ -10,6 +10,22 @@ const selectedOperations = [
   "getPageAttachments",
   "getAttachmentById",
   "getChildPages",
+  "getPages",
+  "getSpaces",
+  "getSpaceById",
+  "getPagesInSpace",
+  "getLabels",
+  "getLabelPages",
+  "getPageLabels",
+  "getSpaceLabels",
+  "getAttachmentLabels",
+  "getLabelAttachments",
+  "getBlogPosts",
+  "getBlogPostById",
+  "getBlogPostLabels",
+  "getLabelBlogPosts",
+  "getCustomContentByType",
+  "getCustomContentById",
 ];
 
 function usage() {
@@ -83,7 +99,22 @@ function schemaOverride(operationId, location, name, document, resolvedSchema) {
   if (location === "query" && name === "sort" && operationId === "getChildPages") {
     return clone(resolveReference(document, "#/components/schemas/ChildPageSortOrder"));
   }
+  if (location === "query" && name === "sort" && ["getLabels", "getPageLabels", "getSpaceLabels", "getAttachmentLabels", "getBlogPostLabels"].includes(operationId)) {
+    return clone(resolveReference(document, "#/components/schemas/LabelSortOrder"));
+  }
+  if (isInt64Array(resolvedSchema)) {
+    return { ...resolvedSchema, items: { type: "string", pattern: "^[0-9]+$" } };
+  }
   return resolvedSchema;
+}
+
+function isInt64Array(schema) {
+  return schema.type === "array"
+    && schema.items !== null
+    && typeof schema.items === "object"
+    && !Array.isArray(schema.items)
+    && schema.items.type === "integer"
+    && schema.items.format === "int64";
 }
 
 function oauthScopes(operation) {
@@ -178,11 +209,12 @@ export function renderGeneratedOperations(normalized) {
 
 export async function run(argv = process.argv.slice(2)) {
   const options = parseArguments(argv);
+  const existing = options.check ? await readFile(options.output, "utf8") : undefined;
   const sourceText = options.input === undefined
     ? await (await fetch(DEFAULT_SOURCE_URL)).text()
     : await readFile(options.input, "utf8");
   const document = JSON.parse(sourceText);
-  const retrievedAt = options.retrievedAt ?? new Date().toISOString();
+  const retrievedAt = options.retrievedAt ?? (existing === undefined ? new Date().toISOString() : existingRetrievedAt(existing) ?? new Date().toISOString());
   const normalized = normalizeOpenApiDocument(document, {
     url: DEFAULT_SOURCE_URL,
     retrievedAt,
@@ -191,8 +223,7 @@ export async function run(argv = process.argv.slice(2)) {
   const expected = renderGeneratedOperations(normalized);
 
   if (options.check) {
-    const actual = await readFile(options.output, "utf8");
-    if (actual !== expected) {
+    if (existing !== expected) {
       process.stderr.write(`OpenAPI generated metadata differs: ${options.output}\n`);
       return 1;
     }
@@ -203,6 +234,11 @@ export async function run(argv = process.argv.slice(2)) {
   await writeFile(options.output, expected, "utf8");
   process.stdout.write(`Wrote ${options.output}\n`);
   return 0;
+}
+
+function existingRetrievedAt(generated) {
+  const match = /^  "retrievedAt": "([^"\\]+)",$/mu.exec(generated);
+  return match?.[1];
 }
 
 if (process.argv[1] && new URL(`file://${process.argv[1]}`).href === import.meta.url) {

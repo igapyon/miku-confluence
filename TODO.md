@@ -30,11 +30,20 @@ Update this section while working. Do not rewrite unrelated TODO items.
 - [x] Phase 4: API忠実操作を合成し、attachmentなしの `page.export-subtree` snapshot縦切りを実装・検証する
 - [x] Phase 5: attachment取得、安全上限、部分失敗、`complete: false`を実装・検証する
 - [x] Phase 6: CLI/runtime bundle、source archive、smoke test、文書同期を整備する
-- [ ] Phase 7: Issue #2としてAPI v2 snapshotからMarkdownへの変換へ進む
+- [x] Phase 7: Issue #2としてAPI v2 snapshotからMarkdownへの変換を実装・検証する
+- [x] Phase 8: Spaceのlist/get、Space内および横断Page listのAPI v2 read-only operationを実装・検証する
+- [x] Phase 9: LabelのlistとLabel配下Page listのAPI v2 read-only operationを実装・検証する
+- [x] Phase 10: Page/SpaceからのLabel list API v2 read-only operationを実装・検証する
+- [x] Phase 11: AttachmentとLabelの相互list API v2 read-only operationを実装・検証する
+- [x] Phase 12: Blogpostのlist/get API v2 read-only operationを実装・検証する
+- [x] Phase 13: BlogpostとLabelの相互list API v2 read-only operationを実装・検証する
+- [x] Phase 14: Custom Contentのlist/get API v2 read-only operationを実装し、read-only coverageを閉じる
+- [x] Phase 15: Markdown/Storage writable profile、構造同値性、update plan schemaとfixtureを規範化する
+- [x] Phase 16: complete snapshotと編集済みMarkdownからlocal-only update planを作る `page.prepare-markdown-update` を実装・検証する
 
 ### Blockers
 
-- なし。次の実装作業はIssue #2のAPI v2 snapshotからMarkdownへの変換。利用者がroot page IDと出力先を指定したら、merge後の任意read-only live smokeも実施する
+- なし。次の実装はPhase 17のAPI v2忠実`updatePage`と書込み安全基盤。fake transportだけで検証し、接続先サイトへのPUTは行わない。
 
 ### Retry Log
 

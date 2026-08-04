@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "miku-confluence.markdown-update-plan/v1",
+  "profileVersion": "miku-confluence.markdown-storage-profile/v1",
+  "page": {
+    "id": "200",
+    "title": "No-op page",
+    "status": "current",
+    "baseVersion": 1
+  },
+  "source": {
+    "snapshotSchemaVersion": "miku-confluence.export/v1",
+    "openApiSha256": "c4bd1ed570f21cd6dee2360d9cda0d5aa09933233491c8286d60cc4fa16c5df5"
+  },
+  "artifacts": {
+    "baseStorage": { "path": "artifacts/base.storage.xml", "sha256": "798af7634101218cd5e9245c597361c68d2147b0507cca54abe5a1ba1c941b31" },
+    "initialMarkdown": { "path": "artifacts/initial.md", "sha256": "5a6112b330c187510d12ae0bc2388004449d040a579d45f9058b2629962a917a" },
+    "workingMarkdown": { "path": "artifacts/working.md", "sha256": "e731fe8f4c78abad400744b6787438bb57cf8066df98fca7af6ae89b12397c4a" },
+    "candidateStorage": { "path": "artifacts/candidate.storage.xml", "sha256": "798af7634101218cd5e9245c597361c68d2147b0507cca54abe5a1ba1c941b31" },
+    "previewMarkdown": { "path": "artifacts/preview.md", "sha256": "5a6112b330c187510d12ae0bc2388004449d040a579d45f9058b2629962a917a" },
+    "equivalence": { "path": "artifacts/equivalence.json", "sha256": "cf95aa77547a475555988d4573494cf40eadbff8dfca3f79a38b808cd5607a08" },
+    "diff": { "path": "artifacts/diff.patch", "sha256": "a0c7f52594356e11b0becec9abaab96b21a5b8d2dbf0e1483fb10e92713587ff" },
+    "diagnostics": { "path": "artifacts/diagnostics.json", "sha256": "57983ba3bd99b603299f4f945cca781ba4fe71e4eb0961e7d64939278f7b89d2" }
+  },
+  "assessment": {
+    "generation": "complete",
+    "baseChange": "no-op",
+    "roundTrip": "structurally-equivalent",
+    "applyAction": "no-op",
+    "applyEligible": false,
+    "blockerCount": 0
+  },
+  "safety": {
+    "requiredPermission": "UPDATE",
+    "confirmation": "plan-digest",
+    "automaticRetry": false,
+    "automaticMerge": false
+  },
+  "planDigest": {
+    "algorithm": "sha256",
+    "canonicalization": "RFC8785",
+    "value": "f6f1af070c22d28c3b2d4c874f4a91bcfd035fe2a32bd4cc6d4709806432436c"
+  }
+}

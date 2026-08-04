@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "miku-confluence.markdown-equivalence/v1",
+  "profileVersion": "miku-confluence.markdown-storage-profile/v1",
+  "pageId": "100",
+  "comparisons": [
+    {
+      "purpose": "base-change",
+      "left": {
+        "role": "initial",
+        "artifactSha256": "ac3f9f7d59002805cb622e0c3706c05e15ba6712b05ddcef875ff14791be7d9f",
+        "normalizedSha256": "76d4526624d74d762d001988811ed950510bc29b843f95fda6c323760e86a8fd"
+      },
+      "right": {
+        "role": "working",
+        "artifactSha256": "7fb29c040a6823f00d0545eeeb76b2457594738f2dde962fd15fbe317ca6c8d8",
+        "normalizedSha256": "34a91a793fec238d6e687d6b21dc69b788d9e5b6d36ca7fe6f6bce35e85e9dec"
+      },
+      "classification": "material-difference",
+      "structurallyEquivalent": false,
+      "materialDifference": true,
+      "normalizationNotes": [],
+      "differences": [
+        {
+          "kind": "block-structure",
+          "leftPath": "$.blocks",
+          "rightPath": "$.blocks",
+          "material": true,
+          "summary": "The working body replaces the original paragraph with supported profile content."
+        }
+      ]
+    },
+    {
+      "purpose": "candidate-round-trip",
+      "left": {
+        "role": "working",
+        "artifactSha256": "7fb29c040a6823f00d0545eeeb76b2457594738f2dde962fd15fbe317ca6c8d8",
+        "normalizedSha256": "34a91a793fec238d6e687d6b21dc69b788d9e5b6d36ca7fe6f6bce35e85e9dec"
+      },
+      "right": {
+        "role": "preview",
+        "artifactSha256": "03ca0e795ecbf9e7482e0847d85e025aa2b10e191891d63598232f910165bebe",
+        "normalizedSha256": "34a91a793fec238d6e687d6b21dc69b788d9e5b6d36ca7fe6f6bce35e85e9dec"
+      },
+      "classification": "structurally-equivalent",
+      "structurallyEquivalent": true,
+      "materialDifference": false,
+      "normalizationNotes": ["list-marker-style", "emphasis-marker-style"],
+      "differences": []
+    }
+  ]
+}

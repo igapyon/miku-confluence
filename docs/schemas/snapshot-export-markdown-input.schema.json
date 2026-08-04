@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "snapshot.export-markdown input v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["inputDirectory", "outputDirectory"],
+  "properties": {
+    "inputDirectory": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outputDirectory": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
