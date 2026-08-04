@@ -12,7 +12,7 @@ if (!Array.isArray(packed) || packed.length !== 1 || !Array.isArray(packed[0]?.f
   throw new Error("npm pack --dry-run did not return one file manifest.");
 }
 const files = new Set(packed[0].files.map((file) => file.path));
-for (const required of ["README.md", "LICENSE", "bundle/miku-confluence.mjs", "dist/cli.js", "dist/runtime.js", "dist/runtime.d.ts"]) {
+for (const required of ["README.md", "LICENSE", "bundle/miku-confluence.mjs", "bundle/miku-confluence-runtime.mjs", "dist/cli.js", "dist/runtime.js", "dist/runtime.d.ts"]) {
   if (!files.has(required)) throw new Error(`Package manifest is missing required file: ${required}`);
 }
 for (const path of files) {

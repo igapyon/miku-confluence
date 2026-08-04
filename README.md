@@ -61,16 +61,26 @@ npm install
 npm test
 npm run build
 npm run smoke:cli
+npm run smoke:bundle
 npm run smoke:runtime
 npm run pack:check
 npm run archive:source
 ```
 
 `smoke:cli` はbundleからAPI faithful operationとWorkflowのdry-runを、
-`smoke:runtime` はimport可能なruntimeを検査します。`pack:check` は配布packageに
+`smoke:bundle` は配布用CLI/runtime bundleの起動とexportを、
+`smoke:runtime` はTypeScript出力のimport可能なruntimeを検査します。`pack:check` は配布packageに
 CLI bundle、runtime、declaration、README、LICENSEが含まれ、local work areaや
 credential fileが含まれないことを検査します。`archive:source` は現在のcommitから
 `workplace/source-archives/` にsource archiveを生成します。
+
+GitHub Release を `v<package.jsonのversion>`（またはドット区切りのsuffix付き）で公開すると、
+release workflowがNode.js 24でtest・build・smoke・package checkを実行し、次の3ファイルを
+Releaseへ添付します。
+
+- `miku-confluence-<version>.mjs`（実行可能CLI bundle）
+- `miku-confluence-runtime-<version>.mjs`（import可能runtime bundle）
+- `miku-confluence-<version>-sources.tgz`（tag時点のsource archive）
 
 read-only exportには、環境変数 `MIKU_CONFLUENCE_BASE_URL`、
 `MIKU_CONFLUENCE_EMAIL`、`MIKU_CONFLUENCE_API_TOKEN` を指定します。
