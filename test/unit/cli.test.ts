@@ -31,7 +31,7 @@ describe("CLI", () => {
     const versionErr = new StringWritable();
     const versionCode = await main(["node", "miku-confluence", "--version"], stdinFrom(""), versionOut, versionErr);
     expect(versionCode).toBe(0);
-    expect(versionOut.value).toBe("miku-confluence 0.3.1\n");
+    expect(versionOut.value).toBe("miku-confluence 0.3.2\n");
     expect(versionErr.value).toBe("");
 
     const helpOut = new StringWritable();

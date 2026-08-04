@@ -11,7 +11,7 @@ import type { CatalogEntry, Diagnostic, WorkflowExecutionEnvelope } from "./core
 import { helpText } from "./help.js";
 import { describeOperation, listOperations, operationNotImplemented, runApiOperation, runApplyMarkdownCreateWorkflow, runApplyMarkdownUpdateWorkflow, runApplySnapshotImportWorkflow, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runInspectMarkdownPreservationWorkflow, runPrepareMarkdownCreateWorkflow, runPrepareMarkdownUpdateWorkflow, runPrepareSnapshotImportWorkflow } from "./product.js";
 
-const packageVersion = "0.3.1";
+const packageVersion = "0.3.2";
 
 type Readable = NodeJS.ReadableStream;
 type Writable = Pick<NodeJS.WriteStream, "write">;

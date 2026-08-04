@@ -1,6 +1,6 @@
 {
   "name": "miku-confluence",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Confluence Cloud REST API v2 CLI with faithful operations and safe workflows.",
   "license": "Apache-2.0",
   "type": "module",
@@ -26,15 +26,18 @@
     "typecheck": "tsc --noEmit",
     "build:js": "tsc -p tsconfig.json",
     "build:cli-bundle": "node scripts/build-cli-bundle.mjs",
-    "build": "npm run clean && npm run build:js && npm run build:cli-bundle",
+    "build:runtime": "node scripts/build-runtime-bundle.mjs",
+    "build": "npm run clean && npm run build:js && npm run build:cli-bundle && npm run build:runtime",
     "test": "npm run typecheck && vitest run",
     "cli": "node dist/cli.js",
     "smoke:cli": "node scripts/cli-smoke.mjs",
+    "smoke:bundle": "node scripts/bundle-smoke.mjs",
     "smoke:runtime": "node scripts/runtime-smoke.mjs",
     "update:openapi": "node scripts/update-confluence-openapi.mjs",
     "check:openapi": "node scripts/update-confluence-openapi.mjs --check",
     "pack:check": "node scripts/pack-check.mjs",
-    "archive:source": "node scripts/create-source-archive.mjs"
+    "archive:source": "node scripts/create-source-archive.mjs",
+    "prepare:release-assets": "node scripts/prepare-release-assets.mjs"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.10",
