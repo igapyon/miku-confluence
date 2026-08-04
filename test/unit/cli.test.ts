@@ -31,7 +31,7 @@ describe("CLI", () => {
     const versionErr = new StringWritable();
     const versionCode = await main(["node", "miku-confluence", "--version"], stdinFrom(""), versionOut, versionErr);
     expect(versionCode).toBe(0);
-    expect(versionOut.value).toBe("miku-confluence 0.3.0\n");
+    expect(versionOut.value).toBe("miku-confluence 0.3.1\n");
     expect(versionErr.value).toBe("");
 
     const helpOut = new StringWritable();
@@ -144,6 +144,43 @@ describe("CLI", () => {
       success: true,
       dryRun: true,
       request: { method: "GET", pathTemplate: "/pages/{id}", relativePath: "/wiki/api/v2/pages/123?body-format=storage" },
+    });
+  });
+
+  it("dry-runs a confirmed-update-shaped request without configuration, fetch, or body disclosure", async () => {
+    const candidate = "<p>CLI candidate must not be disclosed.</p>";
+    let fetchCalls = 0;
+    const fetch: FetchLike = async () => {
+      fetchCalls += 1;
+      throw new Error("update dry-run must not invoke fetch");
+    };
+    const stdout = new StringWritable();
+    const stderr = new StringWritable();
+    const code = await main(
+      ["node", "miku-confluence", "call", "api.v2.updatePage", "--allow", "UPDATE", "--dry-run"],
+      stdinFrom(JSON.stringify({
+        path: { id: "123" },
+        body: {
+          id: "123",
+          status: "current",
+          title: "CLI update",
+          body: { representation: "storage", value: candidate },
+          version: { number: 2 },
+        },
+      })),
+      stdout,
+      stderr,
+      { environment: {}, fetch },
+    );
+
+    expect(code).toBe(0);
+    expect(fetchCalls).toBe(0);
+    expect(stderr.value).toBe("");
+    expect(stdout.value).not.toContain(candidate);
+    expect(JSON.parse(stdout.value)).toMatchObject({
+      success: true,
+      dryRun: true,
+      request: { method: "PUT", requestBody: { contentType: "application/json", schemaValidated: true } },
     });
   });
 
@@ -323,6 +360,24 @@ describe("CLI", () => {
       dryRun: true,
       plan: { inputDirectory: "workplace/snapshot", outputDirectory: "workplace/markdown" },
     });
+  });
+
+  it("dry-runs the guarded Markdown apply workflow without reading a plan or invoking fetch", async () => {
+    let fetchCalls = 0;
+    const stdout = new StringWritable();
+    const stderr = new StringWritable();
+    const code = await main(
+      ["node", "miku-confluence", "call", "page.apply-markdown-update", "--allow", "UPDATE", "--dry-run"],
+      stdinFrom('{"planDirectory":"workplace/plan","expectedPlanDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attemptDirectory":"workplace/attempt"}'),
+      stdout,
+      stderr,
+      { environment: {}, fetch: async () => { fetchCalls += 1; throw new Error("apply dry-run must not fetch"); } },
+    );
+
+    expect(code).toBe(0);
+    expect(stderr.value).toBe("");
+    expect(fetchCalls).toBe(0);
+    expect(JSON.parse(stdout.value)).toMatchObject({ success: true, dryRun: true, plan: { planDirectory: "workplace/plan", outputDirectory: "workplace/attempt" } });
   });
 
   it("rejects duplicate call options without reading input or invoking fetch", async () => {

@@ -9,6 +9,7 @@ describe("operation catalog", () => {
 
     expect(result.schemaVersion).toBe(1);
     expect(names).toEqual([
+      "api.v2.createPage",
       "api.v2.getAttachmentById",
       "api.v2.getAttachmentLabels",
       "api.v2.getBlogPostById",
@@ -30,14 +31,64 @@ describe("operation catalog", () => {
       "api.v2.getSpaceById",
       "api.v2.getSpaceLabels",
       "api.v2.getSpaces",
+      "api.v2.updatePage",
+      "page.apply-markdown-create",
+      "page.apply-markdown-update",
       "page.export-subtree",
+      "page.inspect-markdown-preservation",
+      "page.prepare-markdown-create",
       "page.prepare-markdown-update",
+      "snapshot.apply-import",
       "snapshot.export-markdown",
+      "snapshot.prepare-import",
     ]);
     expect(result.operations.filter((entry) => entry.kind === "api" && entry.name !== "api.v2.getChildPages").every((entry) => entry.executable)).toBe(true);
     expect(result.operations.find((entry) => entry.name === "page.export-subtree")?.executable).toBe(true);
     expect(result.operations.find((entry) => entry.name === "page.prepare-markdown-update")?.executable).toBe(true);
+    expect(result.operations.find((entry) => entry.name === "page.inspect-markdown-preservation")).toMatchObject({
+      executable: true,
+      mutationClass: "read",
+      requiredPermission: "READ",
+      requiresConfirmation: false,
+    });
+    expect(result.operations.find((entry) => entry.name === "page.prepare-markdown-create")?.executable).toBe(true);
+    expect(result.operations.find((entry) => entry.name === "page.apply-markdown-create")).toMatchObject({
+      executable: true,
+      mutationClass: "create",
+      requiredPermission: "CREATE",
+      requiresConfirmation: true,
+    });
+    expect(result.operations.find((entry) => entry.name === "page.apply-markdown-update")).toMatchObject({
+      executable: true,
+      mutationClass: "update",
+      requiredPermission: "UPDATE",
+      requiresConfirmation: true,
+    });
     expect(result.operations.find((entry) => entry.name === "snapshot.export-markdown")?.executable).toBe(true);
+    expect(result.operations.find((entry) => entry.name === "snapshot.prepare-import")).toMatchObject({
+      executable: true,
+      mutationClass: "read",
+      requiredPermission: "READ",
+      requiresConfirmation: false,
+    });
+    expect(result.operations.find((entry) => entry.name === "snapshot.apply-import")).toMatchObject({
+      executable: true,
+      mutationClass: "create",
+      requiredPermission: "CREATE",
+      requiresConfirmation: true,
+    });
+    expect(result.operations.find((entry) => entry.name === "api.v2.updatePage")).toMatchObject({
+      executable: true,
+      mutationClass: "update",
+      requiredPermission: "UPDATE",
+      requiresConfirmation: true,
+    });
+    expect(result.operations.find((entry) => entry.name === "api.v2.createPage")).toMatchObject({
+      executable: true,
+      mutationClass: "create",
+      requiredPermission: "CREATE",
+      requiresConfirmation: true,
+    });
     expect(result.operations.find((entry) => entry.name === "api.v2.getChildPages")?.coverage).toBe("excluded");
   });
 

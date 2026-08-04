@@ -27,6 +27,10 @@ export interface AccessContextSuccess {
 
 export type AccessContextResult = AccessContextFailure | AccessContextSuccess;
 
+export function parseConfiguredPermissions(environment: ConfluenceEnvironment) {
+  return parsePermissionSet(environment.MIKU_CONFLUENCE_ALLOWED_PERMISSIONS, "MIKU_CONFLUENCE_ALLOWED_PERMISSIONS");
+}
+
 export function createConfluenceAccessContext(environment: ConfluenceEnvironment): AccessContextResult {
   const baseUrl = parseBaseUrl(environment.MIKU_CONFLUENCE_BASE_URL);
   if (baseUrl.ok === false) return baseUrl;
@@ -36,7 +40,7 @@ export function createConfluenceAccessContext(environment: ConfluenceEnvironment
   const token = requiredSecret(environment.MIKU_CONFLUENCE_API_TOKEN, "MIKU_CONFLUENCE_API_TOKEN");
   if (token.ok === false) return token;
 
-  const permissions = parsePermissionSet(environment.MIKU_CONFLUENCE_ALLOWED_PERMISSIONS, "MIKU_CONFLUENCE_ALLOWED_PERMISSIONS");
+  const permissions = parseConfiguredPermissions(environment);
   if (permissions.ok === false) return permissions;
 
   return {

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/markdown-update-attempt.schema.json",
+  "title": "miku-confluence Markdown update attempt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "operation", "plan", "outcome", "requestCount", "diagnostics"],
+  "properties": {
+    "schemaVersion": { "const": "miku-confluence.markdown-update-attempt/v1" },
+    "operation": { "const": "page.apply-markdown-update" },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["digest", "pageId", "action"],
+      "properties": {
+        "digest": { "$ref": "#/$defs/digest" },
+        "pageId": { "type": "string", "pattern": "^[0-9]+$" },
+        "action": { "enum": ["blocked", "no-op", "update"] }
+      }
+    },
+    "outcome": { "enum": ["blocked", "no-op", "unresolved", "updated"] },
+    "requestCount": { "type": "integer", "minimum": 0, "maximum": 3 },
+    "before": { "$ref": "#/$defs/pageRevision" },
+    "after": { "$ref": "#/$defs/pageRevision" },
+    "postcondition": { "type": "object" },
+    "diagnostics": { "type": "array", "items": { "type": "object" } }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "pageRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "storageSha256"],
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "storageSha256": { "$ref": "#/$defs/digest" }
+      }
+    }
+  }
+}

@@ -2,6 +2,8 @@ import type { ConfluenceAccessContext } from "./access-context.js";
 import type { ApiOperationMetadata, Diagnostic, JsonObject, JsonValue } from "../../core/types.js";
 
 export interface PreparedRelativeApiRequest {
+  readonly body?: string;
+  readonly contentType?: "application/json";
   readonly method: ApiOperationMetadata["method"];
   readonly operation: ApiOperationMetadata;
   readonly queryParameterNames: readonly string[];
@@ -77,9 +79,13 @@ export function prepareRelativeApiRequest(operation: ApiOperationMetadata, input
     url.searchParams.append(parameter.name, stringifyScalar(rawValue));
   }
 
+  const requestBody = values.body === undefined
+    ? {}
+    : { body: JSON.stringify(values.body), contentType: operation.requestBody!.contentType };
   return {
     ok: true,
     value: {
+      ...requestBody,
       operation,
       method: operation.method,
       relativePath: `${url.pathname}${url.search}`,
@@ -89,6 +95,7 @@ export function prepareRelativeApiRequest(operation: ApiOperationMetadata, input
 }
 
 interface ValidatedInput {
+  readonly body?: JsonValue;
   readonly path?: Readonly<Record<string, JsonValue>>;
   readonly query?: Readonly<Record<string, JsonValue>>;
 }
@@ -107,12 +114,17 @@ type InputValidationResult = InputValidationFailure | InputValidationSuccess;
 
 function validateApiInput(operation: ApiOperationMetadata, input: unknown): InputValidationResult {
   if (!isRecord(input)) return invalidInput("$", "must be a JSON object");
-  const allowedLocations = new Set(operation.parameters.map((parameter) => parameter.location));
+  const allowedLocations = new Set<string>(operation.parameters.map((parameter) => parameter.location));
+  if (operation.requestBody !== undefined) allowedLocations.add("body");
   for (const key of Object.keys(input)) {
-    if (!allowedLocations.has(key as "path" | "query")) return invalidInput(`$.${key}`, "is not allowed for this operation");
+    if (!allowedLocations.has(key)) return invalidInput(`$.${key}`, "is not allowed for this operation");
   }
 
-  const validated: Record<string, Readonly<Record<string, JsonValue>>> = {};
+  const validated: {
+    body?: JsonValue;
+    path?: Readonly<Record<string, JsonValue>>;
+    query?: Readonly<Record<string, JsonValue>>;
+  } = {};
   for (const location of ["path", "query"] as const) {
     const parameters = operation.parameters.filter((parameter) => parameter.location === location);
     if (parameters.length === 0) continue;
@@ -142,10 +154,28 @@ function validateApiInput(operation: ApiOperationMetadata, input: unknown): Inpu
     validated[location] = locationValues;
   }
 
+  if (operation.requestBody !== undefined) {
+    const body = input.body;
+    if (body === undefined) {
+      if (operation.requestBody.required) return invalidInput("$.body", "is required");
+    } else {
+      if (!isJsonValue(body)) return invalidInput("$.body", "must be JSON data");
+      const problem = validateSchema(body, operation.requestBody.effectiveSchema, "$.body");
+      if (problem !== undefined) return problem;
+      validated.body = body;
+    }
+  }
+
   return { ok: true, value: validated };
 }
 
 function validateSchema(value: unknown, schema: JsonObject, path: string): InputValidationFailure | undefined {
+  if (value === null && schema.nullable === true) return undefined;
+  if (Array.isArray(schema.oneOf)) {
+    const matches = schema.oneOf.some((candidate) => isJsonObject(candidate) && validateSchema(value, candidate, path) === undefined);
+    if (matches) return undefined;
+    return invalidInput(path, "does not match any supported request-body form");
+  }
   const expectedType = schema.type;
   if (expectedType === "string" && typeof value !== "string") return invalidInput(path, "must be a string");
   if (expectedType === "boolean" && typeof value !== "boolean") return invalidInput(path, "must be a boolean");
@@ -169,6 +199,25 @@ function validateSchema(value: unknown, schema: JsonObject, path: string): Input
     for (let index = 0; index < value.length; index += 1) {
       const problem = validateSchema(value[index], schema.items, `${path}[${index}]`);
       if (problem !== undefined) return problem;
+    }
+  }
+  if (isRecord(value)) {
+    const properties = isJsonObject(schema.properties) ? schema.properties : undefined;
+    const required = Array.isArray(schema.required) ? schema.required.filter((name): name is string => typeof name === "string") : [];
+    for (const name of required) {
+      if (!(name in value)) return invalidInput(`${path}.${name}`, "is required");
+    }
+    if (schema.additionalProperties === false && properties !== undefined) {
+      for (const name of Object.keys(value)) {
+        if (!(name in properties)) return invalidInput(`${path}.${name}`, "is not allowed");
+      }
+    }
+    if (properties !== undefined) {
+      for (const [name, child] of Object.entries(properties)) {
+        if (!(name in value) || !isJsonObject(child)) continue;
+        const problem = validateSchema(value[name], child, `${path}.${name}`);
+        if (problem !== undefined) return problem;
+      }
     }
   }
   return undefined;

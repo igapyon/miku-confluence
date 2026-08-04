@@ -40,10 +40,20 @@ Update this section while working. Do not rewrite unrelated TODO items.
 - [x] Phase 14: Custom Contentのlist/get API v2 read-only operationを実装し、read-only coverageを閉じる
 - [x] Phase 15: Markdown/Storage writable profile、構造同値性、update plan schemaとfixtureを規範化する
 - [x] Phase 16: complete snapshotと編集済みMarkdownからlocal-only update planを作る `page.prepare-markdown-update` を実装・検証する
+- [x] Phase 17: API忠実`api.v2.updatePage`、request body、UPDATE permission、confirmation、safe dry-runをfake transportで実装・検証する
+- [x] Phase 18: reviewed `page.apply-markdown-update`、plan/artifact digest、pre/postcondition re-read、unresolved attempt artifactをfake transportで実装・検証する
+- [x] Phase 19: `api.v2.createPage`、local-only create plan、reviewed child-page create apply、POST後re-readとunresolved attempt artifactをfake transportで実装・検証する
+- [x] Phase 20: 利用者指定scratch pageに限定したlive update runbook、no-op/正常update/version conflict/postcondition検証、指定parent配下のlive create、配布準備を完了する
+- [x] Phase 21: complete Storage snapshotをsource ID mapping付きcreate-only importへprepare/applyし、fake transportでpartial/no-retry/accepted Storageを検証する
+- [x] Phase 22.1: page `229480`のsanitized frozen conformance fixture、page出自front matter、block属性sidecar、loss diagnosticをread-only Markdown exportへ追加する
+- [x] Phase 22.2 design: clean Markdown、sidecar baseline block map、stale検知、preservation ledger、table/macro/style境界、拡張postconditionを規範化する
+- [x] Phase 22.2a: sidecar v2とlocal-only `page.inspect-markdown-preservation`のblock mapping reportを実装し、candidate Storageとwrite挙動を変更せずに、stale/ambiguous/opaque ID blockerを検証する
+- [x] Phase 22.2b-1: direct top-level `text-align`/`margin-left`をtyped local candidateへ復元し、preserving planをreview-onlyに固定する
+- [ ] Phase 22.2b-2–d: exact inline range、opaque extension、fake-transport applyの順にwritable rescueを実装する
 
 ### Blockers
 
-- なし。次の実装はPhase 17のAPI v2忠実`updatePage`と書込み安全基盤。fake transportだけで検証し、接続先サイトへのPUTは行わない。
+- なし。Phase 22.2b-1は完了し、candidateはlocal review-onlyである。次は22.2b-2のexact inline rangeであり、live write、live import、existing-page sync、attachment upload、reference remapは着手しない。
 
 ### Retry Log
 

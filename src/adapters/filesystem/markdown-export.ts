@@ -1,7 +1,9 @@
 import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
-import { convertStorageToMarkdown, type MarkdownAttachmentReference } from "../../core/markdown/storage-to-markdown.js";
+import { convertStorageToMarkdown, type MarkdownAttachmentReference, type StorageAnnotation, type StorageRenderedBlock } from "../../core/markdown/storage-to-markdown.js";
 import { stringifyJson } from "../../core/json.js";
+import { sha256 } from "../../core/markdown/markdown-storage-profile.js";
+import { buildPreservationBaseline, linkAnnotationsToBlocks, pageAttributesSchemaVersion } from "../../core/markdown/preservation.js";
 import { exportMarkdownFailure, type ExportMarkdownInput } from "../../core/workflows/export-markdown.js";
 import type { Diagnostic, MarkdownExportCounts, WorkflowExecutionEnvelope } from "../../core/types.js";
 import { planSnapshotOutput, type SnapshotWriterPlan } from "./snapshot-writer.js";
@@ -15,6 +17,13 @@ interface SnapshotPage {
   readonly storage: string;
   readonly sourcePagePath: string;
   readonly sourceStoragePath: string;
+  readonly version: number | undefined;
+}
+
+interface PageAttributeSidecar {
+  readonly attributeCount: number;
+  readonly content: string;
+  readonly sha256: string;
 }
 
 interface AttachmentArtifact extends MarkdownAttachmentReference {
@@ -55,6 +64,7 @@ export async function exportSnapshotAsMarkdown(input: ExportMarkdownInput): Prom
       pagesConverted: 0,
       pagesWithWarnings: 0,
       attachmentsCopied: 0,
+      attributesPreserved: 0,
     };
     const diagnostics: Diagnostic[] = [];
     const pageIds = new Set(source.value.pages.map((page) => page.pageId));
@@ -80,12 +90,14 @@ export async function exportSnapshotAsMarkdown(input: ExportMarkdownInput): Prom
         }]);
       }
       pageDiagnostics.push(...converted.diagnostics);
+      const attributeSidecar = createPageAttributeSidecar(page, converted.markdown, converted.annotations, converted.renderedBlocks);
       for (const attachment of source.value.attachmentArtifactsByPageId.get(page.pageId) ?? []) {
         await writer.copyAttachment(page.pageId, attachment);
         counts.attachmentsCopied += 1;
       }
-      await writer.writePage(page, `# ${escapeHeading(page.title)}\n\n${converted.markdown}`, pageDiagnostics);
+      await writer.writePage(page, pageMarkdown(page, converted.markdown, attributeSidecar), attributeSidecar, pageDiagnostics);
       counts.pagesConverted += 1;
+      counts.attributesPreserved += attributeSidecar.attributeCount;
       if (pageDiagnostics.some((diagnostic) => diagnostic.severity === "warning")) counts.pagesWithWarnings += 1;
       diagnostics.push(...pageDiagnostics);
     }
@@ -182,6 +194,7 @@ async function readSourceSnapshot(inputDirectory: string): Promise<{ readonly ok
       storage,
       sourcePagePath: `pages/${pageId}/page.api-v2.json`,
       sourceStoragePath: `pages/${pageId}/body.storage.xml`,
+      version: pageVersion(pageBody),
     });
     const attachments = await readAttachments(directory, pageId);
     attachmentsByPageId.set(pageId, attachments.byName);
@@ -274,16 +287,19 @@ class MarkdownExportWriter {
     })}\n`, "utf8");
   }
 
-  async writePage(page: SnapshotPage, markdown: string, diagnostics: readonly Diagnostic[]): Promise<void> {
+  async writePage(page: SnapshotPage, markdown: string, attributeSidecar: PageAttributeSidecar, diagnostics: readonly Diagnostic[]): Promise<void> {
     const directory = await this.pageDirectory(page.pageId);
+    await writeFile(resolve(directory, "page.attributes.json"), attributeSidecar.content, "utf8");
     await writeFile(resolve(directory, "page.md"), markdown, "utf8");
     const metadata: Record<string, unknown> = {
       schemaVersion: "miku-confluence.markdown-page/v1",
       pageId: page.pageId,
       title: page.title,
-      source: { page: page.sourcePagePath, storage: page.sourceStoragePath },
+      source: { page: page.sourcePagePath, storage: page.sourceStoragePath, storageSha256: sha256(page.storage) },
+      attributes: { path: "page.attributes.json", sha256: attributeSidecar.sha256 },
     };
     if (page.spaceId !== undefined) metadata.spaceId = page.spaceId;
+    if (page.version !== undefined) metadata.version = page.version;
     await writeFile(resolve(directory, "page.metadata.json"), `${stringifyJson(metadata)}\n`, "utf8");
     await writeFile(resolve(directory, "diagnostics.json"), `${stringifyJson({
       schemaVersion: "miku-confluence.markdown-page-diagnostics/v1",
@@ -398,6 +414,13 @@ function storageValue(pageBody: Record<string, unknown>): string | undefined {
   return isRecord(storage) && typeof storage.value === "string" ? storage.value : undefined;
 }
 
+function pageVersion(pageBody: Record<string, unknown>): number | undefined {
+  const version = pageBody.version;
+  return isRecord(version) && typeof version.number === "number" && Number.isSafeInteger(version.number) && version.number > 0
+    ? version.number
+    : undefined;
+}
+
 function isPageId(value: unknown): value is string {
   return typeof value === "string" && /^[0-9]+$/u.test(value);
 }
@@ -416,4 +439,49 @@ function compareCodePoint(left: string, right: string): number {
 
 function escapeHeading(value: string): string {
   return value.replace(/([\\`*_#{}\[\]<>])/gu, "\\$1").replace(/\n/gu, " ");
+}
+
+function createPageAttributeSidecar(
+  page: SnapshotPage,
+  markdown: string,
+  annotations: readonly StorageAnnotation[],
+  renderedBlocks: readonly StorageRenderedBlock[],
+): PageAttributeSidecar {
+  const blocks = buildPreservationBaseline(page.pageId, renderedBlocks);
+  const linkedAnnotations = linkAnnotationsToBlocks(annotations, blocks);
+  const content = `${stringifyJson({
+    schemaVersion: pageAttributesSchemaVersion,
+    pageId: page.pageId,
+    source: {
+      storageSha256: sha256(page.storage),
+      ...(page.version === undefined ? {} : { version: page.version }),
+      markdownBodySha256: sha256(markdown),
+      mappingProfile: "miku-confluence.markdown-block-map/v1",
+    },
+    blocks,
+    annotations: linkedAnnotations,
+  })}\n`;
+  return {
+    content,
+    sha256: sha256(content),
+    attributeCount: linkedAnnotations.reduce((count, annotation) => count + Object.keys(annotation.opaqueIdentifiers ?? {}).length + Object.keys(annotation.presentation ?? {}).length, 0),
+  };
+}
+
+function pageMarkdown(page: SnapshotPage, body: string, attributeSidecar: PageAttributeSidecar): string {
+  const source = [
+    "---",
+    "mikuConfluence:",
+    "  schemaVersion: 1",
+    "  source:",
+    `    pageId: ${JSON.stringify(page.pageId)}`,
+    ...(page.spaceId === undefined ? [] : [`    spaceId: ${JSON.stringify(page.spaceId)}`]),
+    ...(page.version === undefined ? [] : [`    version: ${page.version}`]),
+    `    storageSha256: ${JSON.stringify(sha256(page.storage))}`,
+    "  attributes:",
+    "    path: \"page.attributes.json\"",
+    `    sha256: ${JSON.stringify(attributeSidecar.sha256)}`,
+    "---",
+  ];
+  return `${source.join("\n")}\n\n# ${escapeHeading(page.title)}\n\n${body}`;
 }

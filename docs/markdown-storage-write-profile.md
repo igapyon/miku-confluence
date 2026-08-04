@@ -14,6 +14,12 @@ The profile identifier is:
 miku-confluence.markdown-storage-profile/v1
 ```
 
+Profile v1 remains the strict fully-representable-page contract. It does not
+consume attribute sidecars or opaque Storage extensions. The separately
+reviewed [Markdown/Storage Preservation Round-trip Design](markdown-storage-preservation-design.md)
+defines a future explicit preserving profile; it does not silently broaden
+this profile.
+
 The keywords MUST, MUST NOT, SHOULD, and MAY describe contract requirements.
 
 ## Canonical representation and artifact roles
@@ -293,6 +299,109 @@ Both dry-run and normal prepare are local-only: they do not resolve
 environment configuration, invoke `fetch`, contact a tenant, or send a
 Confluence API request.
 
+This section describes the strict writable profile v1 when
+`preservationProfile` is absent. Supplying
+`miku-confluence.markdown-preservation/v1` selects the separate preserving
+review mode documented in [Markdown/Storage Preservation Round-trip
+Design](markdown-storage-preservation-design.md); its candidate plan is not
+accepted by the apply operation yet.
+
+## Implemented reviewed apply operation (Phase 18)
+
+The operation name is `page.apply-markdown-update`. Its normal invocation is
+guarded by `--allow UPDATE --confirm-destructive` and receives the exact review
+digest explicitly:
+
+```json
+{
+  "planDirectory": "prepared-update",
+  "expectedPlanDigest": "<update-plan.json planDigest.value>",
+  "attemptDirectory": "update-attempt"
+}
+```
+
+`planDirectory` remains immutable. The Workflow validates the plan's RFC 8785
+digest and every referenced file digest before it reads configuration. A new
+non-existing `attemptDirectory` is created atomically with this form:
+
+```text
+<attemptDirectory>/
+├── attempt.json
+└── artifacts/
+    ├── remote-before.storage.xml       # written after successful precondition GET
+    ├── accepted.storage.xml            # canonical X1 when postcondition parse succeeds
+    ├── accepted.md                     # Ma derived from X1
+    └── postcondition.json              # Mw/Mc/Ma comparison record
+```
+
+For an `update`, the request sequence is exactly GET current page with Storage
+XML, one PUT with plan-derived candidate `Xc`, then GET current page with
+Storage XML. The first GET must match page ID, `baseVersion`, and base Storage
+digest or the PUT is not issued. The second GET must have `nextVersion` and be
+structurally equivalent to both candidate and working Markdown. Otherwise the
+attempt is `unresolved`; it is never automatically retried or merged. A
+`no-op` produces only `attempt.json` with request count zero. A blocked plan
+also produces an attempt record and makes no request. None of these outcomes
+changes the original `Mw` file.
+
+## Implemented reviewed child-page create (Phase 19)
+
+`page.prepare-markdown-create` applies the same profile to a new page without a
+snapshot. It accepts a decimal `spaceId`, decimal `parentPageId`, a non-empty
+single-line `title`, and a regular non-symbolic-link Markdown file `Mw`. `Mw`
+MUST start with an H1 equal to the supplied title. The operation is local-only:
+it creates no Confluence content and does not read configuration, credentials,
+or network.
+
+Its new output directory is atomically written in this form:
+
+```text
+<outputDirectory>/
+├── create-plan.json
+└── artifacts/
+    ├── working.md
+    ├── candidate.storage.xml
+    ├── preview.md
+    ├── equivalence.json
+    └── diagnostics.json
+```
+
+`create-plan.json` follows
+[`markdown-create-plan.schema.json`](schemas/markdown-create-plan.schema.json).
+It fixes `spaceId`, `parentPageId`, title, `status: "current"`, source OpenAPI
+digest, and every artifact byte digest under RFC 8785 `planDigest`. The
+candidate uses only Storage representation. The profile intentionally supports
+only creating a child page; it does not expose a root-level create option.
+[`markdown-create-diagnostics.schema.json`](schemas/markdown-create-diagnostics.schema.json)
+defines blocked/eligible diagnostics.
+
+`page.apply-markdown-create` receives the exact `planDigest` and requires
+`--allow CREATE --confirm-destructive` for an eligible plan. It validates the
+plan and every artifact before reading configuration. Its request sequence is
+one POST to create the reviewed child page and one GET of the returned page ID
+with Storage XML. The create response and re-read must agree on the created ID,
+current status, and title; the accepted Storage and derived Markdown must be
+structurally equivalent to both candidate and `Mw`.
+
+The apply attempt is a new atomic directory:
+
+```text
+<attemptDirectory>/
+├── attempt.json
+└── artifacts/
+    ├── accepted.storage.xml
+    ├── accepted.md
+    └── postcondition.json
+```
+
+`attempt.json` and `postcondition.json` follow
+[`markdown-create-attempt.schema.json`](schemas/markdown-create-attempt.schema.json)
+and
+[`markdown-create-postcondition.schema.json`](schemas/markdown-create-postcondition.schema.json).
+A blocked plan has request count zero. A failed POST, missing page ID, failed
+re-read, invalid accepted Storage, or divergence leaves an `unresolved` attempt
+and is never retried or merged. `Mw` is never overwritten.
+
 ## Eligibility and action decision
 
 | Base Storage | `M0` vs `Mw` | `Mw` vs `Mc` | Action |
@@ -319,9 +428,17 @@ It demonstrates all initial writable node families, a list-marker-only
 normalization, an eligible update plan, and a blocked unsupported-macro case.
 
 Phase 16 implements the converters, validators, and local artifact writer
-against these contracts. Phase 17 may add the API-faithful Page update
-operation and write-safety foundation. Neither phase may weaken a blocking v1
-rule without introducing a new profile version.
+against these contracts. Phase 17 adds the API-faithful Page update operation
+and write-safety foundation. Phase 18 implements the reviewed update boundary:
+it accepts only an exact plan digest, verifies all artifact digests, re-reads
+the remote page before PUT to compare ID/version/base Storage digest, and
+re-reads it after a successful PUT. It saves canonical accepted Storage XML
+`X1`, accepted Markdown `Ma`, comparison records, and an immutable attempt
+record in a new directory. Phase 19 adds the reviewed child-page create
+boundary with the same immutable plan and accepted-representation rules. Any
+conflict, uncertain create, or postcondition divergence is not retried or
+merged automatically, and `Mw` is never overwritten. No phase may weaken a
+blocking v1 rule without introducing a new profile version.
 
 ## Official representation references
 

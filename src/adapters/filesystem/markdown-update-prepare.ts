@@ -19,6 +19,7 @@ import {
 import { stringifyJson } from "../../core/json.js";
 import type { Diagnostic, MarkdownUpdatePrepareResult, WorkflowExecutionEnvelope } from "../../core/types.js";
 import { operationName, prepareMarkdownUpdateFailure, type PrepareMarkdownUpdateInput } from "../../core/workflows/prepare-markdown-update.js";
+import { preparePreservingMarkdownUpdateFromSnapshot } from "./markdown-preserving-update-prepare.js";
 
 interface PrepareSource {
   readonly baseStorage: string;
@@ -78,6 +79,7 @@ interface ComparisonRecord extends StructuralComparison {
 }
 
 export async function prepareMarkdownUpdateFromSnapshot(input: PrepareMarkdownUpdateInput): Promise<WorkflowExecutionEnvelope> {
+  if (input.preservationProfile !== undefined) return preparePreservingMarkdownUpdateFromSnapshot(input);
   const source = await readPrepareSource(input);
   if (source.ok === false) return prepareMarkdownUpdateFailure([source.diagnostic]);
 

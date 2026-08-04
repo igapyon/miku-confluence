@@ -27,6 +27,13 @@ export interface ApiParameterMetadata {
   readonly sourceSchema: JsonObject;
 }
 
+export interface ApiRequestBodyMetadata {
+  readonly contentType: "application/json";
+  readonly effectiveSchema: JsonObject;
+  readonly required: boolean;
+  readonly sourceSchema: JsonObject;
+}
+
 export interface ApiOperationMetadata {
   readonly deprecated: boolean;
   readonly experimental: boolean;
@@ -35,6 +42,7 @@ export interface ApiOperationMetadata {
   readonly operationName: string;
   readonly parameters: readonly ApiParameterMetadata[];
   readonly pathTemplate: string;
+  readonly requestBody?: ApiRequestBodyMetadata;
   readonly scopes: readonly string[];
   readonly summary: string;
 }
@@ -141,6 +149,7 @@ export interface ExportSubtreeResult {
 }
 
 export interface MarkdownExportCounts {
+  readonly attributesPreserved: number;
   readonly attachmentsCopied: number;
   readonly pagesConverted: number;
   readonly pagesWithWarnings: number;
@@ -153,20 +162,72 @@ export interface MarkdownExportResult {
   readonly outputDirectory: string;
 }
 
+export interface MarkdownPreservationInspectionResult {
+  readonly blockerCount: number;
+  readonly mappingEligible: boolean;
+  readonly outputDirectory: string;
+  readonly pageId: string;
+  readonly sourceBlockCount: number;
+  readonly workingBlockCount: number;
+  readonly writeEligible: false;
+}
+
 export interface MarkdownUpdatePrepareResult {
-  readonly action: "blocked" | "no-op" | "update";
+  readonly action: "blocked" | "no-op" | "review" | "update";
   readonly applyEligible: boolean;
   readonly outputDirectory: string;
   readonly pageId: string;
   readonly planDigest: string;
 }
 
+export interface MarkdownUpdateApplyResult {
+  readonly attemptDirectory: string;
+  readonly outcome: "blocked" | "no-op" | "unresolved" | "updated";
+  readonly pageId: string;
+  readonly planDigest: string;
+  readonly requestCount: number;
+}
+
+export interface MarkdownCreatePrepareResult {
+  readonly action: "blocked" | "create";
+  readonly applyEligible: boolean;
+  readonly outputDirectory: string;
+  readonly planDigest: string;
+  readonly spaceId: string;
+}
+
+export interface MarkdownCreateApplyResult {
+  readonly attemptDirectory: string;
+  readonly outcome: "blocked" | "created" | "unresolved";
+  readonly pageId?: string;
+  readonly planDigest: string;
+  readonly requestCount: number;
+}
+
+export interface SnapshotImportPrepareResult {
+  readonly action: "blocked" | "create";
+  readonly applyEligible: boolean;
+  readonly outputDirectory: string;
+  readonly pageCount: number;
+  readonly planDigest: string;
+}
+
+export interface SnapshotImportApplyResult {
+  readonly attemptDirectory: string;
+  readonly createdPageCount: number;
+  readonly outcome: "blocked" | "created" | "partial" | "unresolved";
+  readonly planDigest: string;
+  readonly requestCount: number;
+}
+
 export interface WorkflowPlan {
   readonly artifacts: readonly string[];
+  readonly expectedPlanDigest?: string;
   readonly includeAttachments?: boolean;
   readonly inputDirectory?: string;
   readonly maxDepth?: number;
   readonly outputDirectory: string;
+  readonly planDirectory?: string;
   readonly rootPageId?: string;
 }
 
@@ -176,7 +237,7 @@ export interface WorkflowExecutionEnvelope {
   readonly kind: "workflow";
   readonly operation: string;
   readonly plan?: WorkflowPlan;
-  readonly result?: ExportSubtreeResult | MarkdownExportResult | MarkdownUpdatePrepareResult;
+  readonly result?: ExportSubtreeResult | MarkdownCreateApplyResult | MarkdownCreatePrepareResult | MarkdownExportResult | MarkdownPreservationInspectionResult | MarkdownUpdateApplyResult | MarkdownUpdatePrepareResult | SnapshotImportApplyResult | SnapshotImportPrepareResult;
   readonly schemaVersion: 1;
   readonly success: boolean;
 }

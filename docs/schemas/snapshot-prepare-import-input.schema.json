@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/snapshot-prepare-import-input.schema.json",
+  "title": "snapshot.prepare-import input v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["snapshotDirectory", "sourceRootPageId", "targetSpaceId", "targetParentPageId", "outputDirectory"],
+  "properties": {
+    "snapshotDirectory": { "type": "string", "minLength": 1 },
+    "sourceRootPageId": { "type": "string", "pattern": "^[0-9]+$" },
+    "targetSpaceId": { "type": "string", "pattern": "^[0-9]+$" },
+    "targetParentPageId": { "type": "string", "pattern": "^[0-9]+$" },
+    "outputDirectory": { "type": "string", "minLength": 1 }
+  }
+}

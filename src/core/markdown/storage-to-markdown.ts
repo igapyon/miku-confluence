@@ -13,11 +13,28 @@ export interface StorageToMarkdownOptions {
 }
 
 export interface StorageToMarkdownResult {
+  readonly annotations: readonly StorageAnnotation[];
   readonly diagnostics: readonly Diagnostic[];
   readonly markdown: string;
+  readonly renderedBlocks: readonly StorageRenderedBlock[];
+}
+
+export interface StorageRenderedBlock {
+  readonly markdown: string;
+  readonly nodeName: string;
+  readonly storagePath: string;
+  readonly storageSubtree: string;
+}
+
+export interface StorageAnnotation {
+  readonly nodeName: string;
+  readonly opaqueIdentifiers?: Readonly<Record<string, string>>;
+  readonly presentation?: Readonly<Record<string, string>>;
+  readonly storagePath: string;
 }
 
 interface RenderContext extends StorageToMarkdownOptions {
+  readonly annotations: StorageAnnotation[];
   readonly diagnostics: Diagnostic[];
   readonly fallbackNodes: Set<Node>;
 }
@@ -29,9 +46,27 @@ export function convertStorageToMarkdown(storage: string, options: StorageToMark
   const document = parseStorageFragment(storage);
   const root = document.documentElement;
   if (root === null) throw new Error("The storage body could not be parsed as XML.");
-  const context: RenderContext = { ...options, diagnostics, fallbackNodes: new Set<Node>() };
-  const markdown = normalizeMarkdown(renderChildren(root, context, "block"));
-  return { markdown, diagnostics };
+  const context: RenderContext = { ...options, annotations: [], diagnostics, fallbackNodes: new Set<Node>() };
+  const renderedBlocks: StorageRenderedBlock[] = [];
+  let rendered = "";
+  for (let index = 0; index < root.childNodes.length; index += 1) {
+    const child = root.childNodes.item(index);
+    if (child === null) continue;
+    const storagePath = `$.children[${index}]`;
+    const markdown = renderNode(child, context, "block", storagePath);
+    rendered += markdown;
+    if (child.nodeType === Node.ELEMENT_NODE && markdown.trim().length > 0) {
+      const element = child as Element;
+      renderedBlocks.push({
+        storagePath,
+        nodeName: element.nodeName,
+        storageSubtree: serializer.serializeToString(element),
+        markdown,
+      });
+    }
+  }
+  const markdown = normalizeMarkdown(rendered);
+  return { markdown, diagnostics, annotations: context.annotations, renderedBlocks };
 }
 
 function parseStorageFragment(storage: string) {
@@ -48,16 +83,16 @@ function parseStorageFragment(storage: string) {
   );
 }
 
-function renderChildren(element: Element, context: RenderContext, mode: "block" | "inline"): string {
+function renderChildren(element: Element, context: RenderContext, mode: "block" | "inline", storagePath: string): string {
   let output = "";
   for (let index = 0; index < element.childNodes.length; index += 1) {
     const child = element.childNodes.item(index);
-    if (child !== null) output += renderNode(child, context, mode);
+    if (child !== null) output += renderNode(child, context, mode, `${storagePath}.children[${index}]`);
   }
   return output;
 }
 
-function renderNode(node: Node, context: RenderContext, mode: "block" | "inline"): string {
+function renderNode(node: Node, context: RenderContext, mode: "block" | "inline", storagePath: string): string {
   if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
     return escapeMarkdownText(node.nodeValue ?? "");
   }
@@ -66,32 +101,33 @@ function renderNode(node: Node, context: RenderContext, mode: "block" | "inline"
 
   const element = node as Element;
   const tag = element.nodeName.toLowerCase();
-  if (tag === "p") return `${renderChildren(element, context, "inline")}\n\n`;
+  collectStorageAnnotation(element, context, storagePath);
+  if (tag === "p") return `${renderChildren(element, context, "inline", storagePath)}\n\n`;
   if (/^h[1-6]$/u.test(tag)) {
     const level = Number.parseInt(tag.slice(1), 10);
-    return `${"#".repeat(level)} ${renderChildren(element, context, "inline").trim()}\n\n`;
+    return `${"#".repeat(level)} ${renderChildren(element, context, "inline", storagePath).trim()}\n\n`;
   }
   if (tag === "br") return "  \n";
   if (tag === "hr") return "---\n\n";
-  if (tag === "strong" || tag === "b") return wrap("**", renderChildren(element, context, "inline"));
-  if (tag === "em" || tag === "i") return wrap("*", renderChildren(element, context, "inline"));
-  if (tag === "del" || tag === "s" || tag === "strike") return wrap("~~", renderChildren(element, context, "inline"));
+  if (tag === "strong" || tag === "b") return wrap("**", renderChildren(element, context, "inline", storagePath));
+  if (tag === "em" || tag === "i") return wrap("*", renderChildren(element, context, "inline", storagePath));
+  if (tag === "del" || tag === "s" || tag === "strike") return wrap("~~", renderChildren(element, context, "inline", storagePath));
   if (tag === "code") return inlineCode(element.textContent ?? "");
   if (tag === "pre") return fencedCode(element.textContent ?? "");
-  if (tag === "blockquote") return blockQuote(renderChildren(element, context, "block"));
-  if (tag === "ul" || tag === "ol") return renderList(element, context, tag === "ol", 0);
-  if (tag === "a") return htmlLink(element, context);
+  if (tag === "blockquote") return blockQuote(renderChildren(element, context, "block", storagePath));
+  if (tag === "ul" || tag === "ol") return renderList(element, context, tag === "ol", 0, storagePath);
+  if (tag === "a") return htmlLink(element, context, storagePath);
   if (tag === "img") return htmlImage(element, context);
-  if (tag === "ac:link") return confluenceLink(element, context);
+  if (tag === "ac:link") return confluenceLink(element, context, storagePath);
   if (tag === "ac:image") return confluenceImage(element, context);
   if (tag === "span" || tag === "div" || tag === "section" || tag === "article" || tag === "body") {
-    const rendered = renderChildren(element, context, mode);
+    const rendered = renderChildren(element, context, mode, storagePath);
     return tag === "div" || tag === "section" || tag === "article" || tag === "body" ? `${rendered}\n` : rendered;
   }
   return storageFallback(element, context);
 }
 
-function renderList(element: Element, context: RenderContext, ordered: boolean, depth: number): string {
+function renderList(element: Element, context: RenderContext, ordered: boolean, depth: number, storagePath: string): string {
   const lines: string[] = [];
   let ordinal = 1;
   for (let index = 0; index < element.childNodes.length; index += 1) {
@@ -106,11 +142,11 @@ function renderList(element: Element, context: RenderContext, ordered: boolean, 
       if (itemChild.nodeType === Node.ELEMENT_NODE) {
         const itemTag = (itemChild as Element).nodeName.toLowerCase();
         if (itemTag === "ul" || itemTag === "ol") {
-          nested += renderList(itemChild as Element, context, itemTag === "ol", depth + 1).trimEnd();
+          nested += renderList(itemChild as Element, context, itemTag === "ol", depth + 1, `${storagePath}.children[${childIndex}]`).trimEnd();
           continue;
         }
       }
-      body += renderNode(itemChild, context, "inline");
+      body += renderNode(itemChild, context, "inline", `${storagePath}.children[${childIndex}]`);
     }
     const marker = ordered ? `${ordinal}. ` : "- ";
     lines.push(`${"  ".repeat(depth)}${marker}${body.trim()}`);
@@ -120,8 +156,8 @@ function renderList(element: Element, context: RenderContext, ordered: boolean, 
   return lines.length === 0 ? "" : `${lines.join("\n")}\n\n`;
 }
 
-function htmlLink(element: Element, context: RenderContext): string {
-  const label = renderChildren(element, context, "inline").trim() || element.getAttribute("href") || "link";
+function htmlLink(element: Element, context: RenderContext, storagePath: string): string {
+  const label = renderChildren(element, context, "inline", storagePath).trim() || element.getAttribute("href") || "link";
   const href = element.getAttribute("href");
   if (href === null || href.length === 0) return label;
   return `[${label}](${escapeMarkdownDestination(href)})`;
@@ -134,11 +170,11 @@ function htmlImage(element: Element, context: RenderContext): string {
   return `![${escapeMarkdownText(alt)}](${escapeMarkdownDestination(source)})`;
 }
 
-function confluenceLink(element: Element, context: RenderContext): string {
+function confluenceLink(element: Element, context: RenderContext, storagePath: string): string {
   const page = findDescendant(element, "ri:page");
   const attachment = findDescendant(element, "ri:attachment");
   const body = findDescendant(element, "ac:link-body");
-  const label = (body === undefined ? "" : renderChildren(body, context, "inline")).trim();
+  const label = (body === undefined ? "" : renderChildren(body, context, "inline", storagePath)).trim();
   if (attachment !== undefined) {
     const filename = attribute(attachment, "ri:filename", "filename");
     const attachmentPage = findDescendant(element, "ri:page");
@@ -198,6 +234,50 @@ function unresolvedPageTarget(pageId: string, context: RenderContext): string {
     pageId: context.pageId,
   });
   return `confluence-page:${pageId}`;
+}
+
+function collectStorageAnnotation(element: Element, context: RenderContext, storagePath: string): void {
+  const opaqueIdentifiers: Record<string, string> = {};
+  for (let index = 0; index < element.attributes.length; index += 1) {
+    const attribute = element.attributes.item(index);
+    if (attribute === null) continue;
+    const name = attribute.nodeName.toLowerCase();
+    if (name === "local-id" || name === "ac:local-id" || name === "ac:macro-id") opaqueIdentifiers[attribute.nodeName] = attribute.nodeValue ?? "";
+  }
+
+  const presentation: Record<string, string> = {};
+  const dataFontSize = element.getAttribute("data-font-size");
+  if (dataFontSize !== null && dataFontSize.length > 0) presentation["data-font-size"] = dataFontSize;
+  const style = element.getAttribute("style");
+  if (style !== null) {
+    for (const declaration of style.split(";")) {
+      const separator = declaration.indexOf(":");
+      if (separator < 1) continue;
+      const name = declaration.slice(0, separator).trim().toLowerCase();
+      const value = declaration.slice(separator + 1).trim();
+      if (value.length > 0 && ["background-color", "color", "font-size", "margin-left", "text-align"].includes(name)) presentation[name] = value;
+    }
+  }
+
+  const identifierNames = Object.keys(opaqueIdentifiers);
+  const presentationNames = Object.keys(presentation);
+  if (identifierNames.length === 0 && presentationNames.length === 0) return;
+  context.annotations.push({
+    nodeName: element.nodeName,
+    storagePath,
+    ...(identifierNames.length === 0 ? {} : { opaqueIdentifiers }),
+    ...(presentationNames.length === 0 ? {} : { presentation }),
+  });
+  if (presentationNames.length > 0) {
+    context.diagnostics.push({
+      severity: "warning",
+      code: "PRESENTATION_ATTRIBUTE_PRESERVED",
+      message: `Confluence presentation attributes (${presentationNames.join(", ")}) were preserved in the page attribute sidecar because Markdown has no equivalent.`,
+      operation: "snapshot.export-markdown",
+      pageId: context.pageId,
+      path: storagePath,
+    });
+  }
 }
 
 function storageFallback(element: Element, context: RenderContext): string {

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/markdown-page-attributes.schema.json",
+  "title": "miku-confluence Markdown page attributes v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "pageId", "source", "blocks", "annotations"],
+  "properties": {
+    "schemaVersion": { "const": "miku-confluence.markdown-page-attributes/v2" },
+    "pageId": { "type": "string", "pattern": "^[0-9]+$" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storageSha256", "markdownBodySha256", "mappingProfile"],
+      "properties": {
+        "storageSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "version": { "type": "integer", "minimum": 1 },
+        "markdownBodySha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "mappingProfile": { "const": "miku-confluence.markdown-block-map/v1" }
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/block" }
+    },
+    "annotations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/annotation" }
+    }
+  },
+  "$defs": {
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blockKey", "nodeName", "storagePath", "storageSubtreeSha256", "baseline"],
+      "properties": {
+        "blockKey": { "type": "string", "pattern": "^b-[a-f0-9]{64}$" },
+        "nodeName": { "type": "string", "minLength": 1 },
+        "storagePath": { "type": "string", "pattern": "^\\$" },
+        "storageSubtreeSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "baseline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "markdownPath", "normalized", "normalizedSha256", "parentKey", "occurrence"],
+          "properties": {
+            "kind": { "$ref": "#/$defs/blockKind" },
+            "markdownPath": { "type": "string", "pattern": "^\\$\\.blocks\\[[0-9]+\\]$" },
+            "normalized": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "value"],
+              "properties": {
+                "kind": { "$ref": "#/$defs/blockKind" },
+                "value": { "type": "string" }
+              }
+            },
+            "normalizedSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            "parentKey": { "type": "null" },
+            "previousKey": { "type": "string", "pattern": "^b-[a-f0-9]{64}$" },
+            "nextKey": { "type": "string", "pattern": "^b-[a-f0-9]{64}$" },
+            "occurrence": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "blockKind": {
+      "enum": ["blockQuote", "fencedCode", "heading", "list", "paragraph", "table", "thematicBreak"]
+    },
+    "annotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storagePath", "nodeName"],
+      "properties": {
+        "blockKey": { "type": "string", "pattern": "^b-[a-f0-9]{64}$" },
+        "storagePath": { "type": "string", "pattern": "^\\$" },
+        "nodeName": { "type": "string", "minLength": 1 },
+        "opaqueIdentifiers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "local-id": { "type": "string" },
+            "ac:local-id": { "type": "string" },
+            "ac:macro-id": { "type": "string" }
+          }
+        },
+        "presentation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "data-font-size": { "type": "string", "minLength": 1 },
+            "font-size": { "type": "string", "minLength": 1 },
+            "margin-left": { "type": "string", "minLength": 1 },
+            "text-align": { "type": "string", "minLength": 1 },
+            "color": { "type": "string", "minLength": 1 },
+            "background-color": { "type": "string", "minLength": 1 }
+          }
+        }
+      },
+      "anyOf": [
+        { "required": ["opaqueIdentifiers"] },
+        { "required": ["presentation"] }
+      ]
+    }
+  }
+}

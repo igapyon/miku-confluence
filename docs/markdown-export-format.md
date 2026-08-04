@@ -38,6 +38,7 @@ input for a Confluence write operation in this release.
     └── <pageId>/
         ├── page.md
         ├── page.metadata.json
+        ├── page.attributes.json
         ├── diagnostics.json
         └── attachments/
             └── <attachmentId>/
@@ -57,8 +58,31 @@ derived output can be relocated independently.
 
 ### `page.md`
 
-Every page begins with one generated H1 heading from the API v2 `title` field,
-then a blank line, then the conversion of `body.storage.xml`.
+Every page begins with generated YAML front matter, then one generated H1
+heading from the API v2 `title` field, then the conversion of
+`body.storage.xml`.
+
+```yaml
+---
+mikuConfluence:
+  schemaVersion: 1
+  source:
+    pageId: "100"
+    spaceId: "10"
+    version: 7
+    storageSha256: "<source body.storage.xml SHA-256>"
+  attributes:
+    path: "page.attributes.json"
+    sha256: "<exact sidecar bytes SHA-256>"
+---
+```
+
+`mikuConfluence` is a reserved namespace. Its page ID, space ID, source
+version, and Storage digest identify the origin and enable later base/plan
+checks; they never authorize reusing an ID at a new target page. The front
+matter is never accepted as direct Storage-write input. It is accepted by the
+local-only `page.inspect-markdown-preservation` workflow solely to verify that
+the adjacent sidecar belongs to the selected complete snapshot page.
 
 The initial conversion supports common storage/XHTML constructs:
 
@@ -79,6 +103,13 @@ block containing an XML serialization and create an `UNSUPPORTED_STORAGE_NODE`
 warning in the page sidecar. This preserves an explicit review point while the
 canonical `body.storage.xml` remains available in the input snapshot.
 
+Known presentation attributes (`data-font-size`, `font-size`, `margin-left`,
+`text-align`, `color`, and `background-color`) have no ordinary Markdown
+equivalent. The converter preserves their value in `page.attributes.json` and
+emits one `PRESENTATION_ATTRIBUTE_PRESERVED` warning per affected element,
+including its source-storage path and attribute names. It does not silently
+claim that the Markdown text itself represents those attributes.
+
 ### `page.metadata.json`
 
 ```json
@@ -94,9 +125,81 @@ canonical `body.storage.xml` remains available in the input snapshot.
 }
 ```
 
-This is the machine-readable page identity and source-artifact reference.
-`page.md` has no YAML front matter, avoiding a second parser-dependent metadata
-format.
+This is the machine-readable page identity and source-artifact reference. It
+also records the source Storage digest and attribute-sidecar path/digest for
+tools which prefer JSON over Markdown front matter.
+
+### `page.attributes.json`
+
+```json
+{
+  "schemaVersion": "miku-confluence.markdown-page-attributes/v2",
+  "pageId": "100",
+  "source": {
+    "storageSha256": "<source body.storage.xml SHA-256>",
+    "version": 7,
+    "markdownBodySha256": "<generated Markdown body SHA-256>",
+    "mappingProfile": "miku-confluence.markdown-block-map/v1"
+  },
+  "blocks": [
+    {
+      "blockKey": "b-<deterministic digest>",
+      "nodeName": "p",
+      "storagePath": "$.children[4]",
+      "storageSubtreeSha256": "<source subtree SHA-256>",
+      "baseline": {
+        "kind": "paragraph",
+        "markdownPath": "$.blocks[4]",
+        "normalized": { "kind": "paragraph", "value": "Example text" },
+        "normalizedSha256": "<normalized block SHA-256>",
+        "parentKey": null,
+        "occurrence": 1
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "blockKey": "b-<deterministic digest>",
+      "storagePath": "$.children[4]",
+      "nodeName": "p",
+      "opaqueIdentifiers": { "local-id": "example-local-id" },
+      "presentation": { "text-align": "center" }
+    }
+  ]
+}
+```
+
+The v2 sidecar preserves recognised opaque IDs (`local-id`, `ac:local-id`, and
+`ac:macro-id`) and presentation attributes separately from readable Markdown.
+It also records a digest-bound top-level baseline block map. `storagePath` is
+source evidence, not an edit-stable Markdown selector. `blockKey` identifies a
+block only inside this export lineage and is never a Confluence content ID.
+
+`page.inspect-markdown-preservation` validates the front matter, v2 sidecar,
+and complete snapshot provenance, then writes a new local mapping report,
+preservation ledger, and diagnostics directory. It does not load credentials,
+generate candidate Storage, create a plan, or contact the connected Confluence
+site. Sidecar substitution, stale base information, ambiguous mapping, or an
+unverified opaque identifier is reported explicitly and makes the inspection
+not mapping-eligible.
+
+`page.prepare-markdown-update` may be given the same explicit preservation
+profile to create a local-only review candidate. Phase 22.2b-1 restores only
+direct, uniquely mapped `text-align` and `margin-left` values on compatible
+top-level paragraphs or headings. The source Storage is re-inspected so an
+unknown or duplicate style declaration cannot disappear merely because it was
+not an ordinary Markdown feature. Color, background color, font size, inline
+ranges, opaque identifiers, macros, tasks, and table metadata remain blocked
+in this profile. Its preserving plan is intentionally not accepted by the
+current apply workflow.
+
+The reviewed Phase 22.2 mapping, cleanliness, stale-detection, preservation,
+and postcondition design is recorded in
+[Markdown/Storage Preservation Round-trip Design](markdown-storage-preservation-design.md).
+It deliberately keeps ordinary blocks free of hidden IDs and treats the current
+v2 sidecar as local preservation evidence; only the narrow review-only
+block-presentation rescue is implemented so far, while writable apply remains
+a later profile phase.
 
 ### `diagnostics.json`
 
@@ -143,7 +246,8 @@ directory is renamed atomically.
   "counts": {
     "pagesConverted": 1,
     "pagesWithWarnings": 0,
-    "attachmentsCopied": 0
+    "attachmentsCopied": 0,
+    "attributesPreserved": 0
   },
   "diagnostics": {
     "summary": { "info": 0, "warning": 0, "error": 0 },

@@ -1,0 +1,13 @@
+<h1 local-id="heading-one">見出し1</h1>
+<p local-id="plain-text">普通のテキスト</p>
+<p local-id="small-text" data-font-size="small">小さいテキスト</p>
+<p local-id="indented-text" style="margin-left: 30.0px; text-align: center;">インデントと中央配置</p>
+<p local-id="coloured-text"><span local-id="colour-span" style="color: rgb(76,154,255); background-color: rgb(253,208,236);">色付きテキスト</span></p>
+<p local-id="formatting"><strong>BOLD</strong><em> ITALIC</em><del> 取消</del><code> コード</code><u> 下線</u><sub> 下</sub><sup> 上</sup></p>
+<ul local-id="unordered-list"><li><p>行1</p></li><li><p>行2</p></li></ul>
+<ol start="1" local-id="ordered-list"><li><p>数字付き1</p></li><li><p>数字付き2</p></li></ol>
+<ac:task-list ac:task-list-id="task-list"><ac:task><ac:task-id>1</ac:task-id><ac:task-uuid>task-uuid-1</ac:task-uuid><ac:task-status>incomplete</ac:task-status><ac:task-body>タスク1</ac:task-body></ac:task></ac:task-list>
+<table data-table-width="760" data-layout="default" ac:local-id="sample-table"><tbody><tr><th><p>表タイトル</p></th><th><p>表タイトル2</p></th></tr><tr><td><p>行1列1</p></td><td><p>行1列2</p></td></tr></tbody></table>
+<p local-id="external-link"><a href="https://example.org/">https://example.org/</a></p>
+<ac:structured-macro ac:name="status" ac:schema-version="1" ac:macro-id="status-macro"><ac:parameter ac:name="title">ステータスあお</ac:parameter><ac:parameter ac:name="colour">Blue</ac:parameter></ac:structured-macro>
+<blockquote local-id="quote"><p>引用テキスト</p></blockquote>

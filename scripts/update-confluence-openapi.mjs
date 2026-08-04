@@ -26,6 +26,8 @@ const selectedOperations = [
   "getLabelBlogPosts",
   "getCustomContentByType",
   "getCustomContentById",
+  "createPage",
+  "updatePage",
 ];
 
 function usage() {
@@ -141,6 +143,21 @@ function findOperation(document, operationId) {
   throw new Error(`required operation is missing: ${operationId}`);
 }
 
+function requestBodyMetadata(document, operationId, operation) {
+  if (operation.requestBody === undefined) return undefined;
+  const sourceRequestBody = asRecord(operation.requestBody, `${operationId}.requestBody`);
+  const resolvedRequestBody = resolveSchema(document, sourceRequestBody);
+  const content = asRecord(asRecord(resolvedRequestBody, `${operationId}.requestBody`).content, `${operationId}.requestBody.content`);
+  const json = asRecord(content["application/json"], `${operationId}.requestBody.content.application/json`);
+  const sourceSchema = clone(asRecord(json.schema, `${operationId}.requestBody schema`));
+  return {
+    contentType: "application/json",
+    required: resolvedRequestBody.required === true,
+    sourceSchema,
+    effectiveSchema: resolveSchema(document, sourceSchema),
+  };
+}
+
 export function normalizeOpenApiDocument(document, source) {
   const root = asRecord(document, "OpenAPI document");
   const server = root.servers?.[0];
@@ -151,6 +168,7 @@ export function normalizeOpenApiDocument(document, source) {
     const found = findOperation(root, operationId);
     const parameters = found.operation.parameters ?? [];
     if (!Array.isArray(parameters)) throw new Error(`${operationId}.parameters must be an array`);
+    const requestBody = requestBodyMetadata(root, operationId, found.operation);
     return {
       operationName: `api.v2.${operationId}`,
       operationId,
@@ -175,6 +193,7 @@ export function normalizeOpenApiDocument(document, source) {
           effectiveSchema: schemaOverride(operationId, location, name, root, resolvedSchema),
         };
       }),
+      ...(requestBody === undefined ? {} : { requestBody }),
     };
   }).sort((left, right) => left.operationName.localeCompare(right.operationName, "en"));
 

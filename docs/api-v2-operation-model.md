@@ -56,12 +56,17 @@ Implemented workflows:
 ```text
 page.export-subtree
 snapshot.export-markdown
+snapshot.prepare-import
+snapshot.apply-import
 ```
 
 `page.export-subtree` composes API faithful operations, a bounded cursor
 iterator, traversal, and filesystem output. `snapshot.export-markdown` consumes
 only a finalized local snapshot; it makes no API call and requires no
-configuration or credential.
+configuration or credential. `snapshot.prepare-import` validates a complete
+Storage snapshot and writes a local immutable create-only plan. Its paired
+`snapshot.apply-import` composes `api.v2.createPage` and `api.v2.getPageById`
+for each source page, with one postcondition re-read per create.
 
 ## Generated metadata
 
@@ -260,8 +265,15 @@ regenerates the committed file.
 | `api.v2.getSpaces` | implemented; Phase 8 | READ | one cursor page of visible spaces |
 | `api.v2.getSpaceById` | implemented; Phase 8 | READ | one visible space by ID |
 | `api.v2.getSpaceLabels` | implemented; Phase 10 | READ | one cursor page of labels on one space |
+| `api.v2.createPage` | implemented; Phase 19 | CREATE + confirmation | one API-faithful guarded POST; no re-fetch or retry |
+| `api.v2.updatePage` | implemented; Phase 17 | UPDATE + confirmation | one API-faithful guarded PUT; no re-fetch or retry |
+| `page.apply-markdown-update` | implemented; Phase 18 | UPDATE + digest-bound confirmation | reviewed plan composition: re-read, one PUT, re-read, postcondition |
+| `page.prepare-markdown-create` | implemented; Phase 19 | READ | local-only immutable child-page create plan |
+| `page.apply-markdown-create` | implemented; Phase 19 | CREATE + digest-bound confirmation | reviewed plan composition: one POST, re-read, postcondition |
 | `page.export-subtree` | implemented; Phase 4 | READ | bounded page-only filesystem snapshot |
 | `snapshot.export-markdown` | implemented; Phase 7 | READ | offline derived Markdown view of a complete snapshot |
+| `snapshot.prepare-import` | implemented; Phase 21 | READ | local immutable create-only plan from a complete Storage snapshot |
+| `snapshot.apply-import` | implemented; Phase 21 | CREATE + digest-bound confirmation | topological POST + re-read for every source page |
 
 The original four Page and Attachment policy records were created as `planned`
 in Phase 1 and changed to `implemented` in Phase 3 after faithful-request
@@ -281,6 +293,24 @@ Blogpost label sort uses the reviewed `LabelSortOrder` normalization.
 The Custom Content list/get records were added and implemented in Phase 14;
 their IDs and filters use the decimal-string policy. Further read-only coverage
 is deferred until a concrete Workflow requires it.
+
+`createPage` was added and implemented in Phase 19. Its API-faithful operation
+uses the official JSON request body with a decimal-string `spaceId` and a single
+guarded POST. The reviewed child-page Workflow fixes `parentId`, current status,
+title, and a Storage representation in an immutable plan; it separately owns
+the post-POST re-read and postcondition comparison. Neither layer retries or
+merges a create automatically.
+`api.v2.updatePage` was added in Phase 17 with its generated
+`application/json` request-body metadata. It requires both local `UPDATE`
+permission boundaries and `--confirm-destructive` before credential resolution.
+Its dry-run validates body schema and returns a body-redacted request plan;
+the operation itself performs exactly one request and has no automatic retry,
+re-fetch, or merge behavior.
 `page.export-subtree` became executable in Phase 4 for page-only snapshots and
 in Phase 5 for attachment metadata and bounded binary export. Attachment links
 are never a caller input and are not preserved in snapshot metadata.
+`snapshot.prepare-import` and `snapshot.apply-import` were added in Phase 21 as
+a deliberately narrow migration profile. The source root becomes a child of
+the fixed target parent, and each source descendant is created using the
+created-parent mapping. Attachments, Storage page/attachment references,
+updates, delete, retries, merges, and rollback are outside this profile.

@@ -14,16 +14,18 @@ update_when:
 
 ## 1. 現在位置と次の到達点
 
-Phase 0–16で、GitHub Issue #4のread-only `page.export-subtree`、Issue #2の
+Phase 0–20で、GitHub Issue #4のread-only `page.export-subtree`、Issue #2の
 offline `snapshot.export-markdown`、Confluence REST API v2のread-only忠実操作
 20件を実装・検証した。API responseとStorage XMLを正本として保存し、Markdownは
 派生ビューとして扱う基盤に加え、writable profile、構造同値性、update planの
-規範契約と、local-only `page.prepare-markdown-update` まで完成している。
+規範契約、local-only `page.prepare-markdown-update`、guarded
+`api.v2.updatePage`、reviewed `page.apply-markdown-update`、guarded child-page
+create、および利用者指定tenantでのPhase 20 live update/create検証まで完成している。
 
-次の実装マイルストーンはIssue #3のAPI v2忠実update操作と書込み安全基盤である。
-Phase 16のprepare artifactを入力に、review済みpolicy、mutation permission、
-confirmation、safe dry-runをfake transportで固める。remote updateのWorkflow適用は
-さらに後続Phaseまで行わない。
+Phase 21でStorage snapshotのimportを完了した。既存の
+`page.export-subtree` snapshotをConfluence Storage形式の正本として再利用し、
+対象root、target space、target parent、source IDからtarget IDへのmappingをimmutable
+import planへ固定する。Markdownは確認用の派生形式に留め、importの入力正本にはしない。
 
 ```text
 Confluence Storage XML X0（正本）
@@ -39,6 +41,17 @@ Confluence Storage XML X0（正本）
                           -> api.v2.updatePage
                           -> 再取得したStorage XML X1（新しい正本）
                           -> accepted Markdown Ma（検証用派生ビュー）
+
+Storage snapshot S（page ID主体・Storage XML正本）
+  -> snapshot.prepare-import
+      -> source tree validation
+      -> target parent/space固定
+      -> source page ID -> planned target action mapping
+      -> immutable import plan digest
+          -> snapshot.apply-import
+              -> topological one-page POST + re-read per source page
+              -> source ID -> created target ID mapping
+              -> accepted Storage XMLとpartial-attempt記録
 ```
 
 API v2忠実層、Workflow層、filesystem artifact、表現変換は引き続き分離する。
@@ -74,6 +87,7 @@ Storage XMLは常に正本であり、Markdown、候補Storage XML、PUT request
 - credential不要のMarkdown update prepareとimmutable plan artifact
 - reviewed permission、version/digest競合防止、再取得検証付きPage update
 - update Workflow安定後のreviewed Page create
+- complete Storage snapshotを対象space/parent配下へ再構成するreviewed import Workflow
 
 ### このロードマップでは実装しない
 
@@ -681,6 +695,17 @@ Workflow名は `page.prepare-markdown-update` として固定した。
 - `api.v2.updatePage`は一requestだけを行い、再取得や自動retryを隠さない
 - 接続先サイトへのPUTを行わずにCLI bundleとruntimeを検証できる
 
+実装結果:
+
+- generatorが`updatePage`の`application/json` request bodyをsource/effective schema
+  として保持し、catalogとrequest builderが`body`入力を扱う
+- reviewed `UPDATE` policyと`--confirm-destructive`を追加し、call permission、
+  configured permission、confirmationをcredential解決より前に停止できるようにした
+- dry-runはcandidate bodyを出力せず、`PUT`、sanitized path、content type、schema検証
+  だけを返す
+- PUTはinjected fake transportでだけ検証し、400、401、403、404、409、429、5xx、
+  timeout、network failureで一request・no retryを固定した
+
 ### Phase 18: reviewed Markdown update apply
 
 仮のWorkflow名は `page.apply-markdown-update` とし、Phase 16のplan contractと同時に固定する。
@@ -702,9 +727,20 @@ Workflow名は `page.prepare-markdown-update` として固定した。
 - postcondition divergenceはartifactを保存してunresolvedとして終了する
 - working Markdown `Mw`を上書きしない
 
+実装結果:
+
+- `page.apply-markdown-update` はexact plan digestと全artifact digestをcredential
+  解決前に検証し、新しいattempt directoryのみへ結果をatomicに保存する
+- `update`は内部precondition read、one PUT、postcondition readの順で最大3 requestを
+  実行する。versionまたはbase Storage XML digestの差異ではPUT前に停止する
+- successful PUT後はcanonical `X1`、accepted `Ma`、`Mw`/`Mc`/`Ma` comparison、
+  attempt recordを保存する。差異または不確定な失敗はretry/mergeせず`unresolved`とする
+- `no-op`はcredentialとnetworkを使わずrequest count 0で記録する。全検証はinjected
+  fake transportだけで行い、接続先サイトへのPUTは実行しない
+
 ### Phase 19: Markdownからの新規Page作成
 
-Phase 18の更新Workflowがfake transportと限定live smokeで安定した後に着手する。
+Phase 18の更新Workflowを基礎に、live createを行わずfake transportだけで着手する。
 
 成果物:
 
@@ -716,9 +752,23 @@ Phase 18の更新Workflowがfake transportと限定live smokeで安定した後�
 完了ゲート:
 
 - createもoffline prepareとreviewed applyを分離する
-- `UPDATE`または別途固定した`CREATE` permissionと明示承認を要求する
+- `CREATE` permissionと明示承認を要求する
 - parent、space、title、bodyをplan digestへ含め、apply時の差替えを拒否する
 - 作成後の再取得結果を正本として保存する
+
+実装結果:
+
+- official `createPage` metadataをgeneratorへ追加し、`api.v2.createPage`を
+  `CREATE`と`--confirm-destructive`を要求する一回だけのPOSTとして実装した
+- `page.prepare-markdown-create`はspace ID、parent page ID、title、working Markdownを
+  local-onlyのimmutable `create-plan.json`とcandidate Storage XMLへ固定する。root-level
+  createは扱わず、titleに一致するH1を持つchild-page作成だけを対象とする
+- `page.apply-markdown-create`はexact plan digestと全artifact digestをcredential解決前に
+  検証し、一回だけPOSTしてから作成IDをStorage XMLで再取得する。accepted Storage/
+  Markdownとpostconditionをattempt artifactへ保存する
+- POST失敗、作成IDなし、再取得失敗、postcondition divergenceはretry/mergeせず
+  `unresolved`とする。blocked planはrequest count 0で記録する。すべてのmutation検証は
+  injected fake transportで実施し、接続先サイトへのPOSTは行わない
 
 ### Phase 20: 限定live write検証と配布準備
 
@@ -737,6 +787,213 @@ Phase 18の更新Workflowがfake transportと限定live smokeで安定した後�
 - deleteを実行・公開しない
 - build、test、CLI/runtime smoke、package manifest、OpenAPI checkが成功する
 - Issue #3のMarkdown updateを利用者が文書だけで安全に再現できる
+
+進行状況:
+
+- `docs/live-write-runbook.md` に、指定scratch pageのno-op/one PUT、version conflict、
+  server normalization確認、および指定space/parent配下のone POSTを分離した手順を追加した
+- liveのbase Storage digest-only conflictは通常のConfluence version incrementと独立して
+  再現できないため、同一versionでの防御分岐はfake transport testを正本とする。liveでは
+  version conflictを一回だけ確認し、実際のexternal changeを上書きしない
+- scratch-page updateは利用者指定後に完了した。live createは専用space/parent pageの
+  明示指定待ちであり、指定前はrunbook、package、archive、secret scan以外の接続先操作を行わない
+
+live update検証結果:
+
+- 利用者指定scratch pageをroot-only・attachmentなしでexportし、complete snapshotから
+  Markdownを生成した。no-op planのapplyはrequest count 0で成功した
+- 一文だけを追加するeligible updateはprecondition GET、one PUT、postcondition GETの3 requestで
+  成功し、accepted Storage/Markdownはcandidateおよびworking Markdownとbyte-identicalだった
+- 同じbase versionのstale planを別attempt directoryで一回だけapplyすると、precondition GETの
+  後に`VERSION_CONFLICT`でblockedとなり、PUTは発行されなかった
+- base Storage digest-only conflictはinjected fake transportを正本とし、liveではversion
+  conflictで停止を確認した
+
+live create検証結果:
+
+- 利用者指定scratch pageを親page、同ページのsnapshotから確認したspaceを作成先として、
+  titleとminimal Markdownをimmutable create planへ固定した
+- applyはone POSTとreturned page IDのStorage re-readの2 requestで`created`となり、
+  accepted Storage/Markdownはcandidateおよびworking Markdownとbyte-identicalだった
+- 作成されたchild pageは検証artifactとともに残している。deleteは実行しない
+
+### Phase 21: Storage snapshot import / export round-trip（実装完了）
+
+`page.export-subtree` と `snapshot.export-markdown` は既存のexport機能として維持し、
+Phase 21ではAPI v2 responseと`body.storage.xml`を含むcomplete snapshotを再配置可能な
+import sourceとして規範化する。Markdown exportは人間のreview用であり、Storage importを
+Markdownの再解析に依存させない。
+
+#### Phase 21で固定する入力と意味
+
+`snapshot.prepare-import` の入力は次の形にする。
+
+```json
+{
+  "snapshotDirectory": "workplace/export",
+  "sourceRootPageId": "123",
+  "targetSpaceId": "456",
+  "targetParentPageId": "789",
+  "outputDirectory": "workplace/import-plan"
+}
+```
+
+- source snapshotは`complete: true`で、指定rootと全descendantのtree、page API JSON、
+  current status、Storage XMLが揃っていなければ、planを出力せずdiagnostic failureとする
+- source page ID、title、source parent、depth、traversal order、Storage XML digestを
+  planへ固定する。タイトルやディレクトリ名からpage identityを推測しない
+- import v1はcreate-onlyの子孫再構成とし、既存pageのupdate/sync、delete、rollbackは行わない
+- target spaceと既存target parentは利用者が明示する。source root自体をtarget parentの
+  childとして作り、その下をsource tree順に作成する。root-level createは扱わない
+- snapshotにattachment artifact、unsupported/failed page、incomplete diagnosticsが
+  ある場合は、planを出力せず拒否する。attachmentの作成・uploadはPhase 21の対象外
+- Markdown、page title、source page IDの組合せからStorage XMLを再生成しない。各pageの
+  `body.storage.xml`をcandidateの正本として、そのbyte digestをplanへ記録する
+
+#### Phase 21のprepare artifact
+
+新しいoutput directoryをatomicに作成し、次を保存する。
+
+```text
+<outputDirectory>/
+├── snapshot-import-plan.json
+└── artifacts/
+    ├── source-manifest.json
+    ├── tree.json
+    ├── mapping.json
+    ├── diagnostics.json
+    └── pages/<sourcePageId>/
+        ├── source.api-v2.json
+        └── source.storage.xml
+```
+
+`mapping.json`はsource page IDごとのplanned action、planned parent source ID、target
+parent relation、title、Storage digest、deterministic sequenceを持つ。target page IDは
+create前には未確定であり、planへ推測値を書かない。plan digestはRFC 8785 canonical
+JSONから算出し、artifact digestとOpenAPI source digestを含める。
+
+#### Phase 21のapply contract
+
+`snapshot.apply-import` は次を要求する。
+
+- `--allow CREATE --confirm-destructive`
+- exact `expectedPlanDigest`
+- new `attemptDirectory`
+- configured `CREATE` permission
+
+eligible planに対して、mappingのtopological sequenceごとに以下を行う。
+
+1. source pageのStorage candidate、title、target parent IDをplanから読み込む
+2. `api.v2.createPage`を一回実行する
+3. responseのcreated page IDをdecimal stringとして検証する
+4. `api.v2.getPageById`をStorage representationで一回実行する
+5. accepted Storage XML、source ID -> target ID mapping、postconditionを保存する
+
+各POST/再取得は最大2 requestで、失敗・不確定応答・accepted Storage divergenceは
+自動retryしない。後続pageは停止し、既に作成されたpageを自動削除・rollbackしない。
+attemptは`partial`または`unresolved`として、成功済みmapping、request count、停止した
+source pageのdiagnosticを保存する。apply再実行には新しいplan reviewと、利用者による
+既存partial結果の確認を要求する。
+
+#### 完了ゲート
+
+- [x] complete page-only snapshotの3階層をfake transportで検証し、source ID -> target ID mappingがparent作成順に決定的である
+- [x] attachment混在、複数root、plan/artifact tamperをPOST前に拒否する
+- [x] 正常importは各pageのone POST + one GET、accepted Storage、mapping、postconditionを保存する
+- [x] 中途失敗はretry・delete・rollbackせずpartial attemptを残す
+- [x] dry-run、CLI、runtime、catalog、schema、security、import format docsを同期する
+- [x] live importは行わない。通常test、CI、package smokeはfake transportだけを使う
+
+#### Phase 22への引き継ぎ
+
+Phase 22の最初の前提作業として、利用者が用意した接続先Confluenceサイトのpage
+`229480`（2026-08-04時点でversion 7、page-only・attachmentなし）を、実データの
+**read-only conformance sample** として扱う。このsampleをCIのlive入力にはせず、
+取得済みのroot-only snapshotまたは秘匿情報を含まないreview fixtureを使う。
+
+このpageには次のvariationが含まれることを確認済みである。
+
+- heading 1–6、paragraph、bold、italic、strike、inline code、unordered/ordered list、
+  external link、blockquote
+- underline、subscript、superscript、task list
+- font size、indent、left/center/right alignment、foreground/background color
+- header/body table（`data-*`と`ac:local-id`を含む）
+- `status`と`info`のstructured macro
+
+Phase 22のcontent-fidelity計画は、次の順で進める。
+
+1. frozen snapshotに対し、`page.export-subtree` がStorage XMLをbyte-preserveし、
+   `snapshot.prepare-import` がpage/attachment referenceなしのraw Storageをそのまま
+   digest-bound import planへ入れられることを確認する。live importは行わない。
+2. `snapshot.export-markdown`の各要素を「Markdownへ忠実変換」「明示的Storage fallback」
+   「表示属性を失う可能性がある」の三分類で、node/attribute名を含むdiagnosticとして
+   記録する。現行でfont size、indent、alignment、foreground/background colorが警告なしに
+   消える挙動を、黙認しない。
+3. font size、indent、alignment、foreground/background colorについて、次の順で
+   **救済可能性**を検討する。
+   - 読み取り専用の派生Markdownでは、通常Markdownで表せない値をpage-ID主体の
+     sidecar metadata、または明示的で編集不能なextension blockとして保持し、本文表示と
+     元Storage属性の対応を失わないようにする。
+   - `data-font-size`、`margin-left`、`text-align`、`color`、`background-color`を
+     正規化した属性モデルへ写し、unsupported valueや複数styleの競合はraw Storage
+     fallbackへ退避する。任意style文字列をそのままwrite可能なMarkdown構文として
+     解釈しない。
+   - Markdown front matterには、`mikuConfluence`予約namespaceでpage ID、space ID、
+     source version、base Storage digest、profile/schema version、属性sidecarのpath/digest
+     だけを持たせる。これは出自の表示、planのbase確認、競合検知に使い、作成先pageの
+     identityとして再利用しない。
+   - block単位の`local-id`、`ac:local-id`、`macro-id`、task UUID、presentation属性は
+     front matterへ展開せず、page-ID主体のJSON sidecarへ保存する。sidecarはMarkdownの
+     正規化AST node IDまたは明示extension blockをキーにして対応付け、本文編集によって
+     対応付けが失効した場合はwriteをblockedにする。
+   - opaqueなConfluence IDは「同じ値を送れば維持される」と仮定しない。read-only export
+     ではbyte-preserveして記録し、write対象にする前にcreate/update後のStorage再取得で
+     serverの受理・再生成・破棄の挙動を個別に検証する。
+   - writable profileへ取り込む候補は、Markdown本文・sidecar属性・candidate Storageの
+     三者から、元の意味を保つcanonical Storageを一意に再構成でき、既存の
+     structural equivalenceとpostconditionで検証できるものに限定する。満たせない
+     属性はread-only preservationに留める。
+   - rescue対象ごとに、属性あり/なし、nested style、未知値、macro内、table cell内、
+     server normalizationを含むfixtureを追加し、意図しない属性の消失を回帰テストで防ぐ。
+4. tableは`ac:local-id`やlayout属性を持つ実例を基準に、派生Markdownへ単純tableとして
+   変換してよい条件、raw fallbackを維持すべき条件、writable profileではblockedのままと
+   する条件を分ける。macro、task、underline、sub/sup、presentation styleも同様に、
+   support/fallback/blockedを明文化する。
+5. supportを増やす場合も、Storage snapshotの正本性と未知attributeの保持を崩さない。
+   write側は構造同値性、candidate Storage、postconditionを再定義できるものだけを追加し、
+   それ以外はexport-only fallbackのままとする。
+
+Phase 22.1（read-only preservation）は完了した。
+
+- [x] page `229480`のroot-only snapshotをStorage byte-preserveで取得し、attachmentや
+  page/attachment referenceなしのraw Storageを`snapshot.prepare-import`のplanへ入れられる
+  ことを確認した。live importは行わない。
+- [x] sanitized frozen fixtureを追加し、`snapshot.export-markdown`がpage出自の
+  `mikuConfluence` front matter、sidecar digest、`page.attributes.json`を出力するようにした。
+- [x] `local-id`、`ac:local-id`、`ac:macro-id`をsidecarへ保存し、font size、indent、
+  alignment、foreground/background colorをsource-storage path付き
+  `PRESENTATION_ATTRIBUTE_PRESERVED` diagnosticとして出力するようにした。
+- [x] Phase 22.2の実装前設計として、通常blockへhidden IDを埋め込まないclean Markdown、
+  sidecar v2のbaseline AST/block map、決定的な編集差分対応、stale判定、preservation
+  ledger、table/macro/styleのsupport/fallback/blocked境界、拡張postconditionを
+  `docs/markdown-storage-preservation-design.md`へ固定した。
+- [x] Phase 22.2aでsidecar v2とlocal-only
+  `page.inspect-markdown-preservation`のblock mapping reportを実装した。front matter、
+  sidecar、snapshot provenanceを検証し、candidate Storageやwrite挙動は変更しない。
+  page `229480` fixtureでは未変更blockを対応付け、presentation属性をledgerへ残し、
+  opaque IDを明示的な未検証blockerとして検証した。
+- [x] Phase 22.2b-1で、明示`preservationProfile`のlocal review modeを
+  `page.prepare-markdown-update`へ追加した。source Storageを再検証してdirect top-level
+  `p`/same-level headingの`text-align`と`margin-left`だけをtyped candidateへ復元する。
+  unknown/duplicate style、nested/inline属性、opaque IDはblockし、preserving planは
+  `applyEligible: false`で現行applyに受理させない。visible no-opはsource Storageを
+  byte-for-byte保持する。
+- [ ] Phase 22.2b-2以降でexact inline range、opaque extension、fake-transport applyの順に
+  救済を広げる。opaque IDのlive characterizationは別途明示承認後とする。
+
+既存pageとのID mappingによるupdate/sync、attachment uploadとreference remap、
+server normalizationの詳細なimport policyはPhase 22以降に分離する。create-only importの
+partial結果を自動的にsyncへ昇格させない。
 
 ## 8. テスト戦略
 
@@ -774,7 +1031,10 @@ Phase 18の更新Workflowがfake transportと限定live smokeで安定した後�
 
 接続先サイトへのread-only smokeは通常testから分離し、利用者が明示的に実行した場合だけ環境変数から接続する。fixtureやlogへresponse本文と認証情報を保存しない。
 
-write smokeはPhase 20まで実行しない。実行時も利用者が明示したscratch pageまたは専用spaceだけを対象にし、操作、対象ID、plan digest、permission、approvalを事前に固定する。通常test、CI、package smokeはfake transportだけを使う。
+write smokeはPhase 20まで実行しなかった。Phase 20では利用者指定scratch page/parentだけを対象に
+updateとchild createを検証済みである。Phase 21のimport live smokeは別runbookとし、利用者が
+専用space、parent、plan digest、permission、approvalを明示するまで実行しない。通常test、CI、
+package smokeは引き続きfake transportだけを使う。
 
 ## 9. 今後の実装順と移行ゲート
 
@@ -786,6 +1046,7 @@ write smokeはPhase 20まで実行しない。実行時も利用者が明示し�
 6. Phase 18でreviewed apply、競合検出、再取得、postcondition検証を実装する。
 7. Phase 19でupdateと同じprepare/apply境界を使うPage createを追加する。
 8. Phase 20で利用者指定scratch pageに限定したlive write smokeと配布準備を行う。
+9. Phase 21でStorage snapshotをsource ID mapping付きのcreate-only importへ固定する。
 
 移行ゲート:
 
@@ -795,23 +1056,14 @@ write smokeはPhase 20まで実行しない。実行時も利用者が明示し�
 - Phase 17 -> 18: write permission、confirmation、body redaction、失敗契約がfake transportで通る
 - Phase 18 -> 19: updateの競合・再取得・postcondition処理が安定している
 - Phase 19 -> 20: live mutation以外の全検証がoffline/fake transportで完了している
+- Phase 20 -> 21: export snapshotの構造・Storage body・treeがimport入力として検証可能である
+- Phase 21 -> 22: create-only importのmapping、partial attempt、no-retry、accepted Storageがfake transportで安定している
 
 delete、arbitrary Storage XML merge、自動競合解消、自動retry、working Markdown上書きは全Phaseで対象外とする。`miku-confluence-skills`、MCP、Jiraは別製品・別レイヤーのままで、このCLI計画へ含めない。
 
 ## 10. 次の着手単位
 
-現在のworking treeにはPhase 11–16の実装、規範契約、検証結果があり、次の新規実装単位はPhase 17である。
-
-Phase 17の着手順:
-
-1. OpenAPI metadataのrequest bodyをcatalog schemaとrequest builderへ取り込む。
-2. `api.v2.updatePage` をreviewed policy overlayへ追加し、`UPDATE` permissionと
-   explicit confirmationをcredential解決より前に検査する。
-3. mutation-safe dry-runを追加し、method、sanitized path、body schema適合だけを
-   networkなしで返す。
-4. fake transportで400、401、403、404、409相当、429、5xx、timeout、応答不明の
-   normalized diagnosticsを検証する。
-5. API faithful operationは一requestだけを行い、再取得、retry、plan artifactの
-   読込み、working Markdown変更を実装しない。
-6. Phase 17では接続先サイトへのPUTを行わず、Phase 18のreviewed applyに必要な
-   safety contractだけを固定する。
+現在のworking treeにはPhase 0–21の実装、規範契約、Phase 20のlive検証結果がある。
+Phase 22は既存pageとのupdate/sync、attachment upload、Storage reference remapを扱うため、
+具体的な移行要件と別の安全計画が決まるまで着手しない。live importも専用space/parent、
+plan digest、permission、利用者の明示承認が揃った別runbookでのみ検討する。

@@ -24,13 +24,17 @@ CLI
 
 ## 現在の実装状態
 
-Phase 16として、TypeScript / Node.js基盤、固定されたOpenAPI v2 metadata、
+Phase 19として、TypeScript / Node.js基盤、固定されたOpenAPI v2 metadata、
 reviewed policy catalog、HTTPS設定、Basic認証、注入可能HTTP executor、
 lossless JSON response処理、初期20 API v2 read-only operationのCLI call、page ID主体の
 `page.export-subtree` snapshot export、添付ファイルのstreaming保存、complete
 snapshotを入力にするoffline `snapshot.export-markdown`、およびcomplete snapshotと
 編集済みMarkdownから候補Storage XML・差分・immutable update planを生成する
-offline `page.prepare-markdown-update` を実装済みです。
+offline `page.prepare-markdown-update`、reviewed policy・`UPDATE` permission・
+confirmationを備えたAPI v2忠実操作 `api.v2.updatePage`、およびimmutable planを
+再検証して再取得・PUT・postconditionを扱う `page.apply-markdown-update` を実装済みです。
+さらに `api.v2.createPage`、local-onlyの `page.prepare-markdown-create`、immutable planを
+検証してPOST・再取得・postconditionを扱う `page.apply-markdown-create` を実装済みです。
 
 ```text
 npm install
@@ -41,8 +45,11 @@ node bundle/miku-confluence.mjs operations describe api.v2.getPageById
 
 metadataコマンドと `--dry-run` はcredential、Confluence接続、filesystemへの
 書込みを必要としません。初期20 API v2 read-only operation、`page.export-subtree`、
-`snapshot.export-markdown` と `page.prepare-markdown-update` は `implemented` として
-`call` 可能です。snapshotは
+`snapshot.export-markdown`、`page.prepare-markdown-update`、`page.apply-markdown-update`、
+`page.prepare-markdown-create`、`page.apply-markdown-create`、`api.v2.updatePage`、`api.v2.createPage` は
+`implemented` として `call` 可能です。`api.v2.updatePage` の通常実行には、環境と
+`--allow` の両方で `UPDATE`、`api.v2.createPage` の通常実行には両方で `CREATE`、
+いずれも `--confirm-destructive` が必要です。snapshotは
 `pages/<pageId>/` と `tree.json` に保存され、既存の出力先は上書きしません。
 `includeAttachments: true` ではmetadata cursor走査、安全なredirect処理、
 streaming byte上限付きbinary保存を実行します。
@@ -72,11 +79,18 @@ read-only exportには、環境変数 `MIKU_CONFLUENCE_BASE_URL`、
 扱いは、[Live Read-only Export Guide](docs/live-readonly-export.md) を参照してください。
 Atlassian API tokenの作成と `.env` への設定は、
 [Atlassian API Token Setup](docs/atlassian-api-token.md) を参照してください。
+実際の更新または子Page作成は、利用者が明示したscratch pageまたは専用spaceに限定し、
+[Live Write Runbook](docs/live-write-runbook.md) のimmutable plan reviewと確認手順に従います。
 
 ```text
 node bundle/miku-confluence.mjs call page.export-subtree --input export-input.json
 node bundle/miku-confluence.mjs call snapshot.export-markdown --input markdown-input.json
 node bundle/miku-confluence.mjs call page.prepare-markdown-update --input markdown-update-input.json
+node bundle/miku-confluence.mjs call page.apply-markdown-update --allow UPDATE --confirm-destructive --input markdown-apply-input.json
+node bundle/miku-confluence.mjs call api.v2.updatePage --allow UPDATE --dry-run --input update-page-input.json
+node bundle/miku-confluence.mjs call page.prepare-markdown-create --input markdown-create-input.json
+node bundle/miku-confluence.mjs call page.apply-markdown-create --allow CREATE --confirm-destructive --input markdown-create-apply-input.json
+node bundle/miku-confluence.mjs call api.v2.createPage --allow CREATE --dry-run --input create-page-input.json
 ```
 
 Markdown出力のレイアウト、storage XMLの未対応要素を明示的なfallbackとして
@@ -87,8 +101,15 @@ Markdown出力のレイアウト、storage XMLの未対応要素を明示的なf
 no-op判定、immutable plan artifactは
 [Markdown/Storage Writable Profile v1](docs/markdown-storage-write-profile.md) に
 規範化しています。Phase 16のprepareはローカルfilesystemだけを扱い、credential、
-環境変数、network、Confluenceへの書込みには触れません。実際のPUTを伴うapply操作は
-まだ実装していません。
+環境変数、network、Confluenceへの書込みには触れません。Phase 18の
+`page.apply-markdown-update` はexact plan digestと`--confirm-destructive`を受け、
+PUT直前の再取得でversionとbase Storage XML digestを照合します。成功PUT後も再取得・
+postcondition検証が完了するまで成功とせず、working Markdownは変更しません。
+Phase 19の `page.prepare-markdown-create` はspace ID、親page ID、titleと候補Storageを
+immutable planへ固定します。`page.apply-markdown-create` はexact plan digestのもとで
+一回だけPOSTし、作成されたpage IDを再取得してpostconditionを検証します。root-level
+作成は扱わず、既存親page配下の作成だけを対象とします。どちらのwrite workflowも
+自動retry、merge、working Markdown上書きを行いません。
 
 ## AI Agent Notes
 
@@ -96,7 +117,7 @@ no-op判定、immutable plan artifactは
 
 ## ステータス
 
-Phase 16 complete — offline Markdown update prepare, canonical Storage candidate, equivalence, and immutable plan artifacts
+Phase 19 complete — guarded Markdown-to-new-page creation, re-read verification, and immutable create plans. Phase 20 scratch-page update and designated-parent child-page create verification are complete.
 
 ## ライセンス
 

@@ -29,6 +29,9 @@
     "expectedWorkingMarkdownSha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
+    },
+    "preservationProfile": {
+      "const": "miku-confluence.markdown-preservation/v1"
     }
   }
 }

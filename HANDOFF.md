@@ -56,13 +56,18 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 - normalized Markdown、equivalence、update diagnostics、update planのJSON Schemaと、eligible update/no-op/unsupported macro fixtureを追加した。Phase 15は契約のみで、write operation、credential、network、PUTを追加していない
 - Phase 16を完了し、`page.prepare-markdown-update` をlocal-only Workflowとして追加した。complete snapshotとregular working Markdownからcanonical candidate Storage XML、preview、diff、equivalence、immutable planをatomicに生成する
 - prepareは`update`、`no-op`、`blocked`を判定する。digest mismatchは出力前に停止し、blocked時もreview artifactを保存する。environment、credential、fetch、network、PUTには触れない
+- Phase 17を完了し、`api.v2.updatePage` をofficial request body metadataから実行可能なguarded API operationへ移した。`UPDATE` permission、`--confirm-destructive`、body-redacted dry-run、single PUT requestを追加した
+- generatorは`application/json` request bodyをsource/effective schemaとして保持する。policy、configured permission、confirmationはcredential解決より前に停止し、400/401/403/404/409/429/5xx/timeout/network failureはfake transportで検証した
+- Phase 18を完了し、`page.apply-markdown-update`を追加した。exact plan digestと全artifact digestを検証し、updateではprecondition GET、single PUT、postcondition GETを行う。version/base Storage XMLの競合はPUT前に停止し、postcondition divergenceと不確定なwrite failureはretryせずattempt artifactと`unresolved`で終了する
+- Phase 19を完了し、`api.v2.createPage`、`page.prepare-markdown-create`、`page.apply-markdown-create`を追加した。create planはspace ID、parent page ID、title、candidate Storage XMLを固定し、applyはexact digest確認後にsingle POSTとcreated pageのStorage re-readを行う。postcondition divergence、不確定なPOST、create responseのIDなし、re-read失敗はretryせずattempt artifactと`unresolved`で終了する。root-level createと接続先サイトへのlive POSTは行っていない
 - OpenAPIのcheckが生成時刻だけで常に差分になる問題を修正し、committed provenance timestampを保持して仕様内容だけを比較するようにした
 - AI agent状態管理用の `GOAL.md`、`TODO.md`、`DECISIONS.md`、`HANDOFF.md` を初期化した
 - `README.md` は状態管理開始前から未追跡だったため、内容を維持したままAI Agent Notesだけを追加した
 
 ## Next Action
 
-- PLANのPhase 17に従い、`api.v2.updatePage` のrequest body、reviewed policy、`UPDATE` permission、confirmation、mutation-safe dry-runをfake transportで実装する。接続先サイトへのPUTは行わない。
+- Phase 20のscratch-page updateおよび指定parent配下のchild-page create live検証を完了した。通常test、CI、package smokeは接続先サイトへ接続させない。live child pageはdeleteせず接続先サイトに残っている。
+- Phase 21を完了した。complete Storage snapshotを正本に、target space/parent配下へsource page ID mappingを固定したcreate-only importをlocal prepareとguarded applyで実装・fake transport検証した。live importは実施していない。Phase 22.1も完了し、page `229480`のsanitized frozen conformance fixtureを基準に、page出自front matter、opaque ID/presentation属性sidecar、loss diagnosticをread-only Markdown exportへ追加した。Phase 22.2aではsidecar v2 baseline block map、`page.inspect-markdown-preservation`、決定的mapping、stale/loss時のfail-closed、preservation ledgerを実装した。Phase 22.2b-1も完了し、明示`preservationProfile`でdirect top-level `text-align`/`margin-left`をtyped local candidateへ復元するreview-only prepare modeを追加した。source styleを再検証し、unknown/duplicate style、inline/nested属性、opaque IDはblockする。preserving planは`applyEligible: false`で現行applyに受理されない。`229480`のvisible no-opはStorage byteをそのまま保持する。次は22.2b-2のexact inline rangeである。opaqueなConfluence IDは再利用を仮定せず、re-readで検証する。
 
 ## Relevant Files
 
@@ -86,13 +91,39 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 - `src/core/markdown/storage-to-markdown.ts`: storage XML DOM parserとsupported Markdown変換、明示fallback
 - `docs/markdown-export-format.md`: Markdown派生出力の公開filesystem契約
 - `docs/markdown-storage-write-profile.md`: Phase 15のnormative writable subsetと、Phase 16の実装済みlocal prepare artifact契約
-- `docs/schemas/markdown-*.schema.json`: normalized tree、equivalence、diagnostics、update planの機械可読契約
+- `docs/schemas/markdown-*.schema.json`: normalized tree、equivalence、diagnostics、update plan、attempt/postconditionの機械可読契約
 - `test/fixtures/contracts/markdown-update/`: eligible update、no-op、unsupported macroの規範fixture
 - `test/unit/phase15-contracts.test.ts`: artifact digest、plan digest、分類、supported node familyの契約検証
 - `src/core/markdown/markdown-storage-profile.ts`: profile v1のparser、validator、canonical renderer、構造比較
 - `src/adapters/filesystem/markdown-update-prepare.ts`: complete snapshot検証、immutable update plan artifact、atomic writer
 - `src/core/workflows/prepare-markdown-update.ts`: local prepare input parserとdry-run contract
 - `test/unit/prepare-markdown-update.test.ts`: update/no-op/blocked/digest mismatchのoffline検証
+- `src/core/workflows/apply-markdown-update.ts`: reviewed plan digest inputとdry-run contract
+- `src/adapters/filesystem/markdown-update-apply.ts`: artifact verification、pre/postcondition、attempt artifact writer
+- `test/unit/apply-markdown-update.test.ts`: guarded apply、conflict、divergence、no-op、no-retryのfake transport検証
+- `src/adapters/filesystem/markdown-create-prepare.ts`: child-page immutable create plan、candidate Storage XML、atomic writer
+- `src/adapters/filesystem/markdown-create-apply.ts`: create plan/artifact verification、single POST、created-page re-read、attempt artifact writer
+- `src/adapters/filesystem/snapshot-import-prepare.ts`: complete Storage snapshot検証、source tree/mapping固定、immutable import plan writer
+- `src/adapters/filesystem/snapshot-import-apply.ts`: plan/artifact検証、topological create/re-read、accepted Storageとpartial attempt writer
+- `docs/snapshot-import-format.md`: create-only importの対象、入力、review/apply、artifact、partial outcome契約
+- `test/unit/snapshot-import-workflow.test.ts`: 3階層mapping、postcondition、partial/no-retry、confirmation、tamper、attachment/tree拒否のfake transport検証
+- `src/core/markdown/storage-to-markdown.ts`: Storage annotation抽出、presentation属性sidecar用のdiagnostic
+- `src/adapters/filesystem/markdown-export.ts`: `mikuConfluence` front matter、page属性sidecar、sidecar digest出力
+- `docs/markdown-export-format.md`, `docs/schemas/markdown-page-attributes.schema.json`: front matterとpage.attributesの公開契約
+- `docs/markdown-storage-preservation-design.md`: Phase 22.2のclean Markdown、sidecar v2、block mapping、loss/stale、feature境界、postcondition設計
+- `src/core/markdown/preservation.ts`, `src/adapters/filesystem/markdown-preservation-inspect.ts`: sidecar v2 baseline block map、front matter/sidecar検証、local mapping/ledger artifact writer
+- `test/unit/markdown-preservation-inspection.test.ts`: edited/ambiguous/staleとpage `229480` fixtureのlocal-only inspection検証
+- `src/core/markdown/block-presentation.ts`, `src/adapters/filesystem/markdown-preserving-update-prepare.ts`: typed block style parser、source-style再検査、candidate復元/projection、review-only preserving plan
+- `test/unit/markdown-preserving-update-prepare.test.ts`: block属性candidate、unknown style block、`229480` no-opの回帰検証
+- `test/fixtures/contracts/conformance-page-229480/`: 利用者指定pageを基にしたsanitized frozen content-fidelity fixture
+- `/private/tmp/miku-confluence-page-229480-snapshot-20260804`: 利用者指定page `229480`のread-only root-only snapshot（非trackedの観察用）
+- `/private/tmp/miku-confluence-page-229480-markdown-20260804`: 同snapshotの派生Markdownとunsupported diagnostics（非trackedの観察用）
+- `test/unit/create-page-operation.test.ts`, `test/unit/markdown-create-workflow.test.ts`: guarded POSTとcreate workflowのfake transport検証
+- `docs/live-write-runbook.md`: Phase 20の対象固定、one-time update/create、conflict、stop条件、non-secret run record
+- `src/generated/confluence-v2-operations.ts`: `updatePage`を含むfixed OpenAPI metadataとrequest body schema
+- `src/adapters/confluence-v2/request-builder.ts`: path/queryに加えregistered JSON request bodyの検証・serialise
+- `src/product.ts`: `UPDATE` permission、confirmation、body-redacted dry-runのgate
+- `test/unit/update-page-operation.test.ts`: guarded PUTとHTTP/timeout/network diagnosticsのfake transport検証
 - `scripts/cli-smoke.mjs`, `scripts/runtime-smoke.mjs`, `scripts/pack-check.mjs`, `scripts/create-source-archive.mjs`: Phase 6の配布検証とsource archive
 - `GOAL.md`: プロジェクト全体の目的、完了条件、停止条件
 - `TODO.md`: 段階計画と現在の次作業
@@ -125,3 +156,12 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 - 2026-08-04: Phase 14で `npm test`（66 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi` が成功。Custom Content list/getのURLとschemaはfake transportとbundle catalog/dry-runで確認した。bundleのuser-authorized read-only live smokeは未登録の検証用typeに対して想定どおりHTTP 400となり、credential読込、API到達、HTTP error診断化までを確認した。成功データ取得とは扱わず、本文、ID、credentialは出力へ表示していない
 - 2026-08-04: Phase 15で `npm test`（70 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check` が成功。4 JSON Schemaとeligible update/no-op/unsupported macro fixtureのJSON構文、artifact SHA-256、RFC 8785対象plan digest、構造同値性分類、supported node family、candidate XML parseを検証した。credential、環境変数、network、接続先サイトへのwriteは使用していない
 - 2026-08-04: Phase 16で `npm test`（79 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check` が成功。profile v1のMarkdown/Storage相互変換、canonical candidate、update/no-op/blocked判定、digest mismatch、incomplete snapshot、page mismatch、working Markdown非変更、atomic artifact output、CLIのempty environment/fetch-canaryを検証した。credential、環境変数、network、接続先サイトへのPUTは使用していない
+- 2026-08-04: Phase 17で `npm test`（92 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、`npm run check:openapi` が成功。公式OpenAPI由来の`updatePage` JSON request body metadata、`UPDATE` permission、明示confirmation、body-redacted dry-run、HTTP/timeout/network failure診断を検証した。PUTはinjected fake transportだけで実行し、接続先サイトへのPUTは行っていない
+- 2026-08-04: Phase 18で `npm test`（101 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、`npm run check:openapi` が成功。plan/artifact digest、precondition version/base Storage conflict、single PUT、postcondition divergence、no-op、uncertain write failureのno-retryをinjected fake transportで検証した。接続先サイトへのPUTは行っていない
+- 2026-08-04: Phase 19で `npm test`（116 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi`、`git diff --check` が成功。official `createPage` request body、CREATE/confirmation、body-redacted dry-run、immutable create plan/artifact digest、single POST、returned page IDのStorage re-read、postcondition divergence、uncertain POSTのno-retryをinjected fake transportで検証した。接続先サイトへのPOSTは行っていない
+- 2026-08-04: Phase 20のlive write準備として `docs/live-write-runbook.md` を追加し、scratch update、dedicated-space child create、version conflict、server normalization、stop条件を対象固定で文書化した。`npm test`（116 tests）、`npm run build`、CLI/runtime smoke、package check、source archive生成、`git diff --check` が成功し、tracked sourceのcredential-pattern scanはtoken手順書の明示placeholderを除いて検出0だった。対象未指定のため接続先サイトへのPUT/POSTは行っていない
+- 2026-08-04: 利用者指定scratch pageのPhase 20 live updateを実行した。root-only exportはcompleteで、no-op applyはrequest count 0、eligible updateはprecondition GET・one PUT・postcondition GETの3 requestで成功した。accepted Storage/Markdownはcandidate/workingとbyte-identicalだった。次に同じstale planを新しいattempt directoryで一回だけapplyし、precondition GETの後に`VERSION_CONFLICT`でblockedとなりPUTが発行されないことを確認した。live child-page createは専用space/parent未指定のため実行していない
+- 2026-08-04: 利用者が同じscratch pageをcreate parentとして明示したため、snapshotから確認したspaceとparentをimmutable planへ固定してlive child-page createを実行した。one POSTとcreated IDのStorage re-readの2 requestで`created`となり、candidate/working/acceptedはbyte-identicalだった。create結果とattempt artifactをignored `workplace/`へ保存し、child pageのdeleteは実行していない
+- 2026-08-04: Phase 21で`snapshot.prepare-import`と`snapshot.apply-import`を実装した。completeかつcurrent pinned OpenAPI digestのpage-only Storage snapshotを検証し、source root/target space/target parent/source treeをRFC 8785 digest-bound planへ固定する。applyはCREATE permission、confirmation、exact digest後にsource親子順のone POST + one Storage re-readを行い、byte-identical postcondition、source->target mapping、partial/unresolved attemptを記録する。attachment、Storage page/attachment reference、update/delete/retry/rollbackは拒否または対象外である。`npm test`（122 tests）、`npm run build`、CLI/runtime smoke、package check、`git diff --check` が成功し、接続先サイトへは接続していない
+- 2026-08-04: 利用者指定page `229480`をread-only API v2 Storage取得し、root-only snapshot（1 page、attachment 0）と派生Markdownを作成した。heading/paragraph/bold/italic/strike/code/list/link/blockquoteはMarkdown化された。underline、sub/sup、task list、table、status/info macroは明示Storage fallback（7 warnings）となった。font size、indent、alignment、foreground/background colorは派生Markdownで表現が失われるがdiagnosticがないため、Phase 22でloss diagnosticsを最優先とする。接続先サイトへのwriteは行っていない
+- 2026-08-04: Phase 22.1でsanitized conformance fixture、`mikuConfluence` front matter、`page.attributes.json` sidecarを追加した。sidecarはsource Storage digest/version、`local-id`、`ac:local-id`、`ac:macro-id`、recognised presentation属性を保存し、通常Markdownに表せないfont size/indent/alignment/color/backgroundはpath・属性名付きwarningにする。実ページsnapshotのlocal再変換ではopaque ID 50件とpresentation属性7件を保存し、`snapshot.prepare-import`も1 page create planをlocal-onlyで作成できた。`npm test`（123 tests）、build、CLI/runtime smoke、package check、`git diff --check`が成功し、接続先サイトへのwriteは行っていない

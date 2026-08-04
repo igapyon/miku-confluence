@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/markdown-update-postcondition.schema.json",
+  "title": "miku-confluence Markdown update postcondition v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "page", "planDigest", "accepted", "comparisons"],
+  "properties": {
+    "schemaVersion": { "const": "miku-confluence.markdown-update-postcondition/v1" },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "status", "version"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9]+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "status": { "const": "current" },
+        "version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "planDigest": { "$ref": "#/$defs/digest" },
+    "accepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storageSha256", "markdownSha256"],
+      "properties": {
+        "storageSha256": { "$ref": "#/$defs/digest" },
+        "markdownSha256": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "comparisons": { "type": "object" }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/markdown-create-plan.schema.json",
+  "title": "miku-confluence Markdown create plan v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profileVersion", "target", "source", "artifacts", "assessment", "safety", "planDigest"],
+  "properties": {
+    "schemaVersion": { "const": "miku-confluence.markdown-create-plan/v1" },
+    "profileVersion": { "const": "miku-confluence.markdown-storage-profile/v1" },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spaceId", "parentPageId", "title", "status"],
+      "properties": {
+        "spaceId": { "type": "string", "pattern": "^[0-9]+$" },
+        "parentPageId": { "type": "string", "pattern": "^[0-9]+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "status": { "const": "current" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["openApiSha256"],
+      "properties": { "openApiSha256": { "$ref": "#/$defs/digest" } }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workingMarkdown", "diagnostics"],
+      "properties": {
+        "workingMarkdown": { "$ref": "#/$defs/artifact" },
+        "candidateStorage": { "$ref": "#/$defs/artifact" },
+        "previewMarkdown": { "$ref": "#/$defs/artifact" },
+        "equivalence": { "$ref": "#/$defs/artifact" },
+        "diagnostics": { "$ref": "#/$defs/artifact" }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generation", "applyAction", "applyEligible", "blockerCount"],
+      "properties": {
+        "generation": { "enum": ["complete", "blocked"] },
+        "applyAction": { "enum": ["create", "blocked"] },
+        "applyEligible": { "type": "boolean" },
+        "blockerCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "method", "spaceId", "parentPageId", "status", "title", "bodyRepresentation"],
+      "properties": {
+        "operation": { "const": "api.v2.createPage" },
+        "method": { "const": "POST" },
+        "spaceId": { "type": "string", "pattern": "^[0-9]+$" },
+        "parentPageId": { "type": "string", "pattern": "^[0-9]+$" },
+        "status": { "const": "current" },
+        "title": { "type": "string", "minLength": 1 },
+        "bodyRepresentation": { "const": "storage" }
+      }
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requiredPermission", "confirmation", "automaticRetry"],
+      "properties": {
+        "requiredPermission": { "const": "CREATE" },
+        "confirmation": { "const": "plan-digest" },
+        "automaticRetry": { "const": false }
+      }
+    },
+    "planDigest": { "$ref": "#/$defs/planDigest" }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "relativePath": { "type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/-]+$" },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": { "path": { "$ref": "#/$defs/relativePath" }, "sha256": { "$ref": "#/$defs/digest" } }
+    },
+    "planDigest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "canonicalization", "value"],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "canonicalization": { "const": "RFC8785" },
+        "value": { "$ref": "#/$defs/digest" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "assessment": { "properties": { "applyAction": { "const": "create" } }, "required": ["applyAction"] } }, "required": ["assessment"] },
+      "then": {
+        "required": ["request"],
+        "properties": {
+          "artifacts": { "required": ["candidateStorage", "previewMarkdown", "equivalence"] },
+          "assessment": {
+            "properties": {
+              "generation": { "const": "complete" },
+              "applyEligible": { "const": true },
+              "blockerCount": { "const": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "assessment": { "properties": { "applyAction": { "const": "blocked" } }, "required": ["applyAction"] } }, "required": ["assessment"] },
+      "then": {
+        "not": { "required": ["request"] },
+        "properties": {
+          "assessment": {
+            "properties": {
+              "generation": { "const": "blocked" },
+              "applyEligible": { "const": false },
+              "blockerCount": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -284,14 +284,15 @@ Phase 15 resolves the initial implementation boundary as follows:
 - selecting a verified `Ma` as a later editing input is explicit; no promotion
   command or automatic overwrite is required for the initial workflow
 
-Phase 16 implements that boundary with atomic local prepare artifacts. It does
-not resolve credentials, invoke the network, or send `api.v2.updatePage`; those
-remain Phase 17 and Phase 18 work.
+Phase 16 implements that boundary with atomic local prepare artifacts. Phase
+17 adds the guarded API-faithful `api.v2.updatePage` operation. Phase 18 now
+consumes only a reviewed plan whose supplied digest and artifact digests still
+match, performs the precondition re-fetch, sends at most one PUT, then re-fetches
+and writes accepted `X1`/`Ma` postcondition artifacts.
 
-Recovery guidance after a successful PUT with a divergent postcondition remains
-a Phase 18 question. The initial safety rule is already fixed: preserve every
-artifact, report unresolved divergence, perform no automatic retry or merge,
-and do not overwrite `Mw`.
+The recovery rule is fixed: preserve every attempt artifact, report an
+unresolved divergence, perform no automatic retry or merge, and do not
+overwrite `Mw`.
 
 ## Relationship to current contracts
 

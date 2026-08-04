@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/markdown-create-diagnostics.schema.json",
+  "title": "miku-confluence Markdown create diagnostics v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profileVersion", "eligible", "summary", "items"],
+  "properties": {
+    "schemaVersion": { "const": "miku-confluence.markdown-create-diagnostics/v1" },
+    "profileVersion": { "const": "miku-confluence.markdown-storage-profile/v1" },
+    "eligible": { "type": "boolean" },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["info", "warning", "error", "blockers"],
+      "properties": {
+        "info": { "type": "integer", "minimum": 0 },
+        "warning": { "type": "integer", "minimum": 0 },
+        "error": { "type": "integer", "minimum": 0 },
+        "blockers": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "code", "message", "blocking"],
+        "properties": {
+          "severity": { "enum": ["info", "warning", "error"] },
+          "code": { "type": "string", "minLength": 1 },
+          "message": { "type": "string", "minLength": 1 },
+          "blocking": { "type": "boolean" },
+          "nodePath": { "type": "string", "pattern": "^\\$" }
+        }
+      }
+    }
+  }
+}

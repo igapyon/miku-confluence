@@ -1,4 +1,5 @@
 import type { Diagnostic, WorkflowExecutionEnvelope } from "../types.js";
+import { preservationProfileVersion } from "../markdown/preservation.js";
 
 export const operationName = "page.prepare-markdown-update" as const;
 
@@ -7,6 +8,7 @@ export interface PrepareMarkdownUpdateInput {
   readonly expectedWorkingMarkdownSha256?: string;
   readonly outputDirectory: string;
   readonly pageId: string;
+  readonly preservationProfile?: typeof preservationProfileVersion;
   readonly snapshotDirectory: string;
   readonly workingMarkdownPath: string;
 }
@@ -20,6 +22,7 @@ export function parsePrepareMarkdownUpdateInput(value: unknown): { readonly ok: 
     "outputDirectory",
     "expectedBaseStorageSha256",
     "expectedWorkingMarkdownSha256",
+    "preservationProfile",
   ]);
   for (const key of Object.keys(value)) {
     if (!allowed.has(key)) return invalidInput(`$.${key}`, "is not allowed for this operation");
@@ -36,6 +39,7 @@ export function parsePrepareMarkdownUpdateInput(value: unknown): { readonly ok: 
   if (expectedBaseStorageSha256.ok === false) return expectedBaseStorageSha256;
   const expectedWorkingMarkdownSha256 = optionalDigest(value.expectedWorkingMarkdownSha256, "$.expectedWorkingMarkdownSha256");
   if (expectedWorkingMarkdownSha256.ok === false) return expectedWorkingMarkdownSha256;
+  if (value.preservationProfile !== undefined && value.preservationProfile !== preservationProfileVersion) return invalidInput("$.preservationProfile", `must equal ${preservationProfileVersion}`);
   const result: PrepareMarkdownUpdateInput = {
     snapshotDirectory: snapshotDirectory.value,
     pageId,
@@ -48,11 +52,23 @@ export function parsePrepareMarkdownUpdateInput(value: unknown): { readonly ok: 
       ...result,
       ...(expectedBaseStorageSha256.value === undefined ? {} : { expectedBaseStorageSha256: expectedBaseStorageSha256.value }),
       ...(expectedWorkingMarkdownSha256.value === undefined ? {} : { expectedWorkingMarkdownSha256: expectedWorkingMarkdownSha256.value }),
+      ...(value.preservationProfile === undefined ? {} : { preservationProfile: preservationProfileVersion }),
     },
   };
 }
 
 export function prepareMarkdownUpdateDryRun(input: PrepareMarkdownUpdateInput): WorkflowExecutionEnvelope {
+  const preservationArtifacts = [
+    "update-plan.json",
+    "artifacts/base.storage.xml",
+    "artifacts/working.md",
+    "artifacts/candidate.storage.xml",
+    "artifacts/preview.md",
+    "artifacts/block-mapping.json",
+    "artifacts/preservation-ledger.json",
+    "artifacts/candidate-preservation.json",
+    "artifacts/diagnostics.json",
+  ];
   return {
     schemaVersion: 1,
     operation: operationName,
@@ -62,7 +78,7 @@ export function prepareMarkdownUpdateDryRun(input: PrepareMarkdownUpdateInput): 
     plan: {
       inputDirectory: input.snapshotDirectory,
       outputDirectory: input.outputDirectory,
-      artifacts: [
+      artifacts: input.preservationProfile === undefined ? [
         "update-plan.json",
         "artifacts/base.storage.xml",
         "artifacts/initial.md",
@@ -72,7 +88,7 @@ export function prepareMarkdownUpdateDryRun(input: PrepareMarkdownUpdateInput): 
         "artifacts/equivalence.json",
         "artifacts/diff.patch",
         "artifacts/diagnostics.json",
-      ],
+      ] : preservationArtifacts,
     },
     diagnostics: [],
   };

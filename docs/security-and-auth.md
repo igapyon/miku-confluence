@@ -6,8 +6,8 @@ This document defines local configuration, authentication, permission,
 redaction, network, filesystem, and resource-limit rules for the
 `miku-confluence` CLI.
 
-The initial milestone is read-only. These rules establish boundaries that later
-write operations must not bypass.
+Phases 18 and 19 add reviewed update and create workflows on top of guarded
+API-faithful write operations. The Workflows must not bypass these boundaries.
 
 ## Environment variables
 
@@ -80,8 +80,33 @@ The `--allow` CLI option is a request-local set with the same grammar and the
 same default. An operation runs only when its required permission is present in
 both sets.
 
-Future destructive operations also require `--confirm-destructive`. Neither
-environment permission nor `--allow` substitutes for confirmation.
+`api.v2.updatePage` requires `--confirm-destructive` for an actual PUT.
+Neither environment permission nor `--allow` substitutes for confirmation.
+Its dry-run requires call-level `UPDATE` but resolves no credentials and makes
+no network request.
+
+`page.apply-markdown-update` additionally receives the exact immutable
+`planDigest` as input. It verifies that digest and every artifact digest before
+reading credentials. For an eligible update, the Workflow's internal re-reads
+are pre/postconditions authorized by its `UPDATE` gate; callers do not grant a
+separate free-form READ operation. A no-op or blocked plan never resolves
+credentials or contacts the tenant (接続先Confluenceサイト).
+
+`api.v2.createPage` requires `CREATE` at both permission boundaries and
+`--confirm-destructive` for an actual POST. Its dry-run requires call-level
+`CREATE` but resolves no credentials and makes no network request.
+
+`page.prepare-markdown-create` is local-only and needs call-level `READ` only;
+it never resolves environment configuration or reads credentials. Its immutable
+plan fixes the space ID, parent page ID, title, current status, and candidate
+Storage representation. `page.apply-markdown-create` additionally receives the
+exact plan digest, validates it and all artifact digests before configuration,
+then requires `CREATE` at both boundaries plus `--confirm-destructive` for an
+eligible create. Its internal postcondition re-read is authorized by that
+`CREATE` gate, rather than exposing an independent free-form READ operation.
+A blocked plan makes no network request. POST failures, missing create IDs,
+failed re-reads, and postcondition divergence are recorded as `unresolved`
+without automatic retry or merge.
 
 ## Secret and personal-data redaction
 
@@ -115,8 +140,8 @@ signed-query values and assert that none survive.
 - path parameters are encoded as single segments
 - query values are generated from validated OpenAPI parameters
 - callers cannot provide arbitrary headers
-- JSON requests use `Accept: application/json`; write operations later use the
-  registered Content-Type
+- JSON requests use `Accept: application/json`; `api.v2.updatePage` also uses
+  the registered `Content-Type: application/json`
 - redirect mode is disabled for normal `/wiki/api/v2` requests
 - no automatic retry occurs in v1
 - a 429 response returns safe `Retry-After` metadata and fails the operation

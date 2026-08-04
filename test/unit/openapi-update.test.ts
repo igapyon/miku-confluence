@@ -16,10 +16,68 @@ function sourceDocument(): Record<string, unknown> {
         CustomContentSortOrder: { type: "string", enum: ["id"] },
         SpaceSortOrder: { type: "string", enum: ["id"] },
         LabelSortOrder: { type: "string", enum: ["name"] },
+        PageBodyWrite: {
+          type: "object",
+          properties: {
+            representation: { type: "string", enum: ["storage"] },
+            value: { type: "string" },
+          },
+        },
+        PageNestedBodyWrite: {
+          type: "object",
+          properties: { storage: { $ref: "#/components/schemas/PageBodyWrite" } },
+        },
+      },
+      requestBodies: {
+        PageCreateRequest: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["spaceId"],
+                properties: {
+                  spaceId: { type: "string" },
+                  status: { type: "string", enum: ["current", "draft"] },
+                  title: { type: "string" },
+                  parentId: { type: "string" },
+                  body: { oneOf: [{ $ref: "#/components/schemas/PageBodyWrite" }, { $ref: "#/components/schemas/PageNestedBodyWrite" }] },
+                },
+              },
+            },
+          },
+        },
+        PageUpdateRequest: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["id", "status", "title", "body", "version"],
+                properties: {
+                  id: { type: "string" },
+                  status: { type: "string", enum: ["current", "draft"] },
+                  title: { type: "string" },
+                  body: { oneOf: [{ $ref: "#/components/schemas/PageBodyWrite" }, { $ref: "#/components/schemas/PageNestedBodyWrite" }] },
+                  version: { type: "object", properties: { number: { type: "integer" } } },
+                },
+              },
+            },
+          },
+        },
       },
     },
     paths: {
-      "/pages/{id}": { get: { operationId: "getPageById", summary: "page", security: readSecurity, parameters: [] } },
+      "/pages/{id}": {
+        get: { operationId: "getPageById", summary: "page", security: readSecurity, parameters: [] },
+        put: {
+          operationId: "updatePage",
+          summary: "update page",
+          security: [{ oAuthDefinitions: ["write:page:confluence"] }],
+          parameters: [{ in: "path", name: "id", required: true, schema: { type: "integer", format: "int64" } }],
+          requestBody: { $ref: "#/components/requestBodies/PageUpdateRequest" },
+        },
+      },
       "/pages/{id}/direct-children": {
         get: {
           operationId: "getPageDirectChildren",
@@ -95,6 +153,13 @@ function sourceDocument(): Record<string, unknown> {
             { in: "query", name: "id", schema: { type: "array", items: { type: "integer", format: "int64" } } },
             { in: "query", name: "sort", schema: { $ref: "#/components/schemas/PageSortOrder" } },
           ],
+        },
+        post: {
+          operationId: "createPage",
+          summary: "create page",
+          security: [{ oAuthDefinitions: ["write:page:confluence"] }],
+          parameters: [{ in: "query", name: "root-level", schema: { type: "boolean", default: false } }],
+          requestBody: { $ref: "#/components/requestBodies/PageCreateRequest" },
         },
       },
       "/spaces": {
@@ -195,6 +260,26 @@ describe("OpenAPI generator", () => {
     expect(original.operations.map((operation) => operation.operationName)).toContain("api.v2.getBlogPosts");
     expect(original.operations.map((operation) => operation.operationName)).toContain("api.v2.getBlogPostLabels");
     expect(original.operations.map((operation) => operation.operationName)).toContain("api.v2.getCustomContentByType");
+    expect(original.operations.map((operation) => operation.operationName)).toContain("api.v2.updatePage");
+    expect(original.operations.map((operation) => operation.operationName)).toContain("api.v2.createPage");
+    expect(original.operations.find((operation) => operation.operationId === "createPage")).toMatchObject({
+      method: "POST",
+      scopes: ["write:page:confluence"],
+      requestBody: {
+        contentType: "application/json",
+        required: true,
+        effectiveSchema: { required: ["spaceId"] },
+      },
+    });
+    expect(original.operations.find((operation) => operation.operationId === "updatePage")).toMatchObject({
+      method: "PUT",
+      scopes: ["write:page:confluence"],
+      requestBody: {
+        contentType: "application/json",
+        required: true,
+        effectiveSchema: { required: ["id", "status", "title", "body", "version"] },
+      },
+    });
     expect(original.operations.find((operation) => operation.operationId === "getPageDirectChildren")?.parameters[0]?.effectiveSchema).toEqual({
       type: "string",
       enum: ["child-position"],

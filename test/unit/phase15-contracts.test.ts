@@ -14,6 +14,8 @@ const schemaFiles = [
   "markdown-equivalence.schema.json",
   "markdown-update-diagnostics.schema.json",
   "markdown-update-plan.schema.json",
+  "markdown-update-attempt.schema.json",
+  "markdown-update-postcondition.schema.json",
 ] as const;
 
 describe("Phase 15 Markdown update contracts", () => {

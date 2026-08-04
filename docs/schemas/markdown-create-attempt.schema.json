@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/markdown-create-attempt.schema.json",
+  "title": "miku-confluence Markdown create attempt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "operation", "plan", "outcome", "requestCount", "diagnostics"],
+  "properties": {
+    "schemaVersion": { "const": "miku-confluence.markdown-create-attempt/v1" },
+    "operation": { "const": "page.apply-markdown-create" },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["digest", "spaceId", "parentPageId", "action"],
+      "properties": {
+        "digest": { "$ref": "#/$defs/digest" },
+        "spaceId": { "type": "string", "pattern": "^[0-9]+$" },
+        "parentPageId": { "type": "string", "pattern": "^[0-9]+$" },
+        "action": { "enum": ["blocked", "create"] }
+      }
+    },
+    "outcome": { "enum": ["blocked", "unresolved", "created"] },
+    "requestCount": { "type": "integer", "minimum": 0, "maximum": 2 },
+    "pageId": { "type": "string", "pattern": "^[0-9]+$" },
+    "postcondition": { "type": "object" },
+    "diagnostics": { "type": "array", "items": { "type": "object" } }
+  },
+  "$defs": { "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" } }
+}

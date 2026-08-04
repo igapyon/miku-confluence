@@ -16,6 +16,10 @@ const pagesOperation = confluenceV2Operations.find((operation) => operation.oper
 if (pagesOperation === undefined) throw new Error("pages operation must be generated");
 const labelPagesOperation = confluenceV2Operations.find((operation) => operation.operationId === "getLabelPages");
 if (labelPagesOperation === undefined) throw new Error("label pages operation must be generated");
+const updatePageOperation = confluenceV2Operations.find((operation) => operation.operationId === "updatePage");
+if (updatePageOperation === undefined) throw new Error("update page operation must be generated");
+const createPageOperation = confluenceV2Operations.find((operation) => operation.operationId === "createPage");
+if (createPageOperation === undefined) throw new Error("create page operation must be generated");
 
 describe("API request preparation", () => {
   it("uses the registered path template and repeated query encoding", () => {
@@ -90,5 +94,49 @@ describe("API request preparation", () => {
     }
     expect(tooManySpaceIds.ok).toBe(false);
     if (tooManySpaceIds.ok === false) expect(tooManySpaceIds.diagnostics[0]).toMatchObject({ code: "INVALID_INPUT", path: "$.query.space-id" });
+  });
+
+  it("serializes the registered JSON request body without allowing arbitrary headers", () => {
+    const body = {
+      id: "123",
+      status: "current",
+      title: "Updated page",
+      body: { representation: "storage", value: "<p>Candidate body</p>" },
+      version: { number: 2 },
+    };
+    const result = prepareApiRequest(contextResult.value, updatePageOperation, { path: { id: "123" }, body });
+    const missingRequired = prepareApiRequest(contextResult.value, updatePageOperation, {
+      path: { id: "123" },
+      body: { id: "123", status: "current", body: { representation: "storage", value: "<p>Candidate body</p>" }, version: { number: 2 } },
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok === true) {
+      expect(result.value.url.toString()).toBe("https://example.atlassian.net/wiki/api/v2/pages/123");
+      expect(result.value.contentType).toBe("application/json");
+      expect(result.value.body).toBe(JSON.stringify(body));
+    }
+    expect(missingRequired).toMatchObject({ ok: false, diagnostics: [{ code: "INVALID_INPUT", path: "$.body.title" }] });
+  });
+
+  it("serializes the official create body and honors the reviewed parent ID", () => {
+    const body = {
+      spaceId: "456",
+      parentId: "123",
+      status: "current",
+      title: "Created page",
+      body: { representation: "storage", value: "<p>Candidate body</p>" },
+    };
+    const result = prepareApiRequest(contextResult.value, createPageOperation, { body });
+    const missingSpace = prepareApiRequest(contextResult.value, createPageOperation, { body: { title: "Created page" } });
+
+    expect(result.ok).toBe(true);
+    if (result.ok === true) {
+      expect(result.value.url.toString()).toBe("https://example.atlassian.net/wiki/api/v2/pages");
+      expect(result.value.method).toBe("POST");
+      expect(result.value.contentType).toBe("application/json");
+      expect(result.value.body).toBe(JSON.stringify(body));
+    }
+    expect(missingSpace).toMatchObject({ ok: false, diagnostics: [{ code: "INVALID_INPUT", path: "$.body.spaceId" }] });
   });
 });

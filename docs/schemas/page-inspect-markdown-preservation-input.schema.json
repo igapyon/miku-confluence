@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/page-inspect-markdown-preservation-input.schema.json",
+  "title": "page.inspect-markdown-preservation input v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["snapshotDirectory", "pageId", "workingMarkdownPath", "preservationProfile", "outputDirectory"],
+  "properties": {
+    "snapshotDirectory": { "type": "string", "minLength": 1 },
+    "pageId": { "type": "string", "pattern": "^[0-9]+$" },
+    "workingMarkdownPath": { "type": "string", "minLength": 1 },
+    "preservationProfile": { "const": "miku-confluence.markdown-preservation/v1" },
+    "outputDirectory": { "type": "string", "minLength": 1 }
+  }
+}
