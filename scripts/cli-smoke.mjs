@@ -157,7 +157,7 @@ if (applyCreateDryRun.success !== true || applyCreateDryRun.dryRun !== true || a
 }
 
 const markdownDryRun = JSON.parse(run(["call", "snapshot.export-markdown", "--dry-run"], '{"inputDirectory":"workplace/smoke-export","outputDirectory":"workplace/smoke-markdown"}').stdout);
-if (markdownDryRun.success !== true || markdownDryRun.dryRun !== true || markdownDryRun.plan?.inputDirectory !== "workplace/smoke-export") {
+if (markdownDryRun.success !== true || markdownDryRun.dryRun !== true || markdownDryRun.plan?.inputDirectory !== "workplace/smoke-export" || !markdownDryRun.plan?.artifacts?.includes("index.md")) {
   throw new Error("CLI bundle Markdown workflow dry-run contract failed.");
 }
 

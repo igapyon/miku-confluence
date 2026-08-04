@@ -36,6 +36,7 @@ export function exportMarkdownDryRun(input: ExportMarkdownInput): WorkflowExecut
       outputDirectory: input.outputDirectory,
       artifacts: [
         "markdown-export.json",
+        "index.md",
         "tree.json",
         "pages/<pageId>/page.md",
         "pages/<pageId>/page.metadata.json",

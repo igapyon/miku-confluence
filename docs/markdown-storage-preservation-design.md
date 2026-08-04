@@ -572,6 +572,17 @@ It does not make opaque identifiers generally writable, does not relax
 apply route. Other identifier classes and server normalizations need their own
 separately approved scratch-page probes.
 
+On the same date, a separately approved top-level table probe supplied one
+`ac:local-id` on the same scratch page. The version-3 to version-4 independent
+re-read was byte-identical to the reviewed candidate, including the table,
+identifier, position, and multiplicity. After removing a literal separator
+mistakenly introduced by the temporary probe runner, the version-6 root-only
+export recorded the table as a `confluence-extension` and `ac:local-id`
+annotation, and a preservation-profile prepare completed as a diagnostics-free
+`no-op`. This remains tenant- and table-class-specific characterization
+evidence; it does not enable a public preserving apply route or a general
+opaque-identifier write allowlist.
+
 ## Diagnostic classes
 
 The implementation will reserve stable diagnostics for at least:
@@ -622,6 +633,27 @@ Implementation follows separately reviewable slices:
    byte-identically. Other opaque identifier and normalization classes remain
    separately approved probes; no class becomes writable from this evidence
    alone.
+7. **22.2e-2a — table probe contract (implemented, local-only):** a pure
+   `table-ac-local-id` candidate builder and accepted-Storage classifier now
+   fixes the first additional probe class. It accepts one append-only table
+   fragment with a non-empty `ac:local-id`, records its candidate path and
+   digest, and classifies byte-identical preservation, identifier regeneration,
+   identifier removal, relocation/duplication, or unresolved normalization.
+   No normalization comparator is allowlisted, this module is not exported by
+   the runtime or CLI, and it performs no Confluence request. A later live
+   probe still requires a separately authorized scratch page and one PUT.
+8. **22.2e-2b — live table characterization (completed):** the separately
+   approved table probe on scratch page `786445` was accepted byte-identically
+   at version 4. The final root-only export at version 6 re-captured the table
+   extension and identifier annotation, and a preserving no-op prepare
+   succeeded. It is evidence for this table class on this tenant only.
+9. **22.2e-2c — task-list probe contract (implemented, local-only):** a pure
+   append-only task-list candidate builder and accepted-Storage classifier now
+   retains the container ID, task ID/UUID pairs, order, and completion state as
+   separate comparison inputs. It classifies changed IDs, missing IDs, moved or
+   duplicated task identities, and unallowlisted state/content differences.
+   It performs no Confluence request; a future live probe still requires a
+   separately approved scratch page, exact fragment, and one PUT.
 
 ## Required fixtures and acceptance cases
 

@@ -30,7 +30,7 @@ Update this section while working. Do not rewrite unrelated TODO items.
 - [x] Phase 4: API忠実操作を合成し、attachmentなしの `page.export-subtree` snapshot縦切りを実装・検証する
 - [x] Phase 5: attachment取得、安全上限、部分失敗、`complete: false`を実装・検証する
 - [x] Phase 6: CLI/runtime bundle、source archive、smoke test、文書同期を整備する
-- [x] Phase 7: Issue #2としてAPI v2 snapshotからMarkdownへの変換を実装・検証する
+- [x] Phase 7: Issue #2としてAPI v2 snapshotからMarkdownへの変換と、人間用の決定的な階層`index.md`を実装・検証する
 - [x] Phase 8: Spaceのlist/get、Space内および横断Page listのAPI v2 read-only operationを実装・検証する
 - [x] Phase 9: LabelのlistとLabel配下Page listのAPI v2 read-only operationを実装・検証する
 - [x] Phase 10: Page/SpaceからのLabel list API v2 read-only operationを実装・検証する
@@ -53,11 +53,14 @@ Update this section while working. Do not rewrite unrelated TODO items.
 - [x] Phase 22.2c: sidecar v4のraw fragmentと`confluence-extension`を追加し、unchanged top-level macro/tableをreview-only candidateへ再挿入する
 - [x] Phase 22.2d: preserving review planをadapter内部のfake portだけでpre-read / one PUT / post-readし、opaque fragmentの位置・重複数・内容をpostcondition検証する
 - [x] Phase 22.2e（初回）: 指定scratch page `786445`へUUID形式`ac:macro-id`付き`info` macroを一件だけ追加し、独立re-readでbyte-identical保持、v4 export再捕捉、no-op preserving prepareを確認する
-- [ ] 必要に応じ、他のopaque identifier / normalization classを別途明示承認したscratch-page probeでcharacterizeする
+- [x] Phase 22.2e-2a: table `ac:local-id`のappend-only local probe candidateとaccepted Storage分類器を実装し、byte-identical、ID再生成/除去、移動/重複、未許可normalizationをfake dataで検証する
+- [x] Phase 22.2e-2b: 利用者が明示承認したscratch page `786445`でtable `ac:local-id`を一件characterizeし、version 3→4のindependent re-readでbyte-identical保持を確認した。temporary probeのliteral separatorを除去後、version 6のroot-only exportとpreserving no-op prepareも成功した
+- [x] Phase 22.2e-2c: task-list container ID、task ID/UUID、順序、完了状態を対象に、append-only local probe candidateとaccepted Storage分類器を実装し、fake dataで保持・再生成・削除・順序変更・状態変更・移動/重複を検証する
+- [ ] 必要に応じ、task list、別macro class、serializer normalizationを、それぞれ別途明示承認したscratch-page probeでcharacterizeする
 
 ### Blockers
 
-- なし。Phase 22.2eの初回macro ID characterizationまで完了した。opaque identifier一般の書込み許可、public preserving apply、live import、existing-page sync、attachment upload、reference remapは着手しない。追加のidentifier probeは別途明示承認が必要である。
+- なし。Phase 22.2eで`info` macroの`ac:macro-id`、Phase 22.2e-2bでtop-level tableの`ac:local-id`を当該tenantのscratch pageでcharacterizeした。opaque identifier一般の書込み許可、public preserving apply、live import、existing-page sync、attachment upload、reference remapは着手しない。追加のidentifier probeは別途明示承認が必要である。
 
 ### Retry Log
 

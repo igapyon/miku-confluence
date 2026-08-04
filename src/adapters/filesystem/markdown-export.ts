@@ -36,9 +36,15 @@ interface SourceSnapshot {
   readonly pages: readonly SnapshotPage[];
   readonly rootPageId: string;
   readonly tree: string;
+  readonly treeNodes: readonly SnapshotTreeNode[];
   readonly attachmentsByPageId: ReadonlyMap<string, ReadonlyMap<string, AttachmentArtifact | undefined>>;
   readonly attachmentArtifactsByPageId: ReadonlyMap<string, readonly AttachmentArtifact[]>;
   readonly attachmentDiagnosticsByPageId: ReadonlyMap<string, readonly Diagnostic[]>;
+}
+
+interface SnapshotTreeNode {
+  readonly pageId: string;
+  readonly traversalParentPageId: string | undefined;
 }
 
 export async function exportSnapshotAsMarkdown(input: ExportMarkdownInput): Promise<WorkflowExecutionEnvelope> {
@@ -102,6 +108,7 @@ export async function exportSnapshotAsMarkdown(input: ExportMarkdownInput): Prom
       if (pageDiagnostics.some((diagnostic) => diagnostic.severity === "warning")) counts.pagesWithWarnings += 1;
       diagnostics.push(...pageDiagnostics);
     }
+    await writer.writeIndex(markdownIndex(source.value));
 
     const manifest = {
       schemaVersion: "miku-confluence.markdown-export/v1",
@@ -110,7 +117,7 @@ export async function exportSnapshotAsMarkdown(input: ExportMarkdownInput): Prom
         snapshotSchemaVersion: "miku-confluence.export/v1",
         rootPageId: source.value.rootPageId,
       },
-      paths: { tree: "tree.json", pages: "pages" },
+      paths: { index: "index.md", tree: "tree.json", pages: "pages" },
       counts,
       diagnostics: {
         summary: diagnosticSummary(diagnostics),
@@ -164,10 +171,17 @@ async function readSourceSnapshot(inputDirectory: string): Promise<{ readonly ok
   if (pagesRootStat === undefined || !pagesRootStat.isDirectory() || pagesRootStat.isSymbolicLink()) return invalidSnapshot();
 
   const pageIds: string[] = [];
+  const treeNodes: SnapshotTreeNode[] = [];
   for (const node of treeValue.nodes) {
     if (!isRecord(node) || !isPageId(node.pageId) || node.artifactStatus !== "written") return invalidSnapshot();
     if (pageIds.includes(node.pageId)) return invalidSnapshot();
+    const traversalParentPageId = node.traversalParentPageId;
+    if (traversalParentPageId !== undefined && traversalParentPageId !== null && !isPageId(traversalParentPageId)) return invalidSnapshot();
     pageIds.push(node.pageId);
+    treeNodes.push({
+      pageId: node.pageId,
+      traversalParentPageId: typeof traversalParentPageId === "string" ? traversalParentPageId : undefined,
+    });
   }
   if (pageIds.length === 0 || !pageIds.includes(manifest.rootPageId)) return invalidSnapshot();
 
@@ -207,6 +221,7 @@ async function readSourceSnapshot(inputDirectory: string): Promise<{ readonly ok
     value: {
       rootPageId: manifest.rootPageId,
       tree,
+      treeNodes,
       pages,
       attachmentsByPageId,
       attachmentArtifactsByPageId,
@@ -275,6 +290,10 @@ class MarkdownExportWriter {
 
   async writeTree(tree: string): Promise<void> {
     await writeFile(resolve(this.stagingDirectory, "tree.json"), tree, "utf8");
+  }
+
+  async writeIndex(markdown: string): Promise<void> {
+    await writeFile(resolve(this.stagingDirectory, "index.md"), markdown, "utf8");
   }
 
   async copyAttachment(pageId: string, attachment: AttachmentArtifact): Promise<void> {
@@ -367,6 +386,44 @@ function diagnosticSummary(items: readonly Diagnostic[]): { readonly error: numb
     warning: items.filter((item) => item.severity === "warning").length,
     error: items.filter((item) => item.severity === "error").length,
   };
+}
+
+function markdownIndex(source: SourceSnapshot): string {
+  const pagesById = new Map(source.pages.map((page) => [page.pageId, page] as const));
+  const root = pagesById.get(source.rootPageId);
+  if (root === undefined) throw new Error("The Markdown export root page is missing.");
+  const childrenByParent = new Map<string, string[]>();
+  for (const node of source.treeNodes) {
+    const parent = node.traversalParentPageId;
+    if (parent === undefined || parent === node.pageId || !pagesById.has(parent)) continue;
+    const children = childrenByParent.get(parent) ?? [];
+    children.push(node.pageId);
+    childrenByParent.set(parent, children);
+  }
+
+  const lines = [
+    "# Confluence export: " + escapeHeading(root.title),
+    "",
+    "Generated navigation. Page contents are stored below pages/<pageId>/page.md.",
+    "",
+  ];
+  const visited = new Set<string>();
+  const appendPage = (pageId: string, depth: number): void => {
+    if (visited.has(pageId)) return;
+    const page = pagesById.get(pageId);
+    if (page === undefined) return;
+    visited.add(pageId);
+    lines.push("  ".repeat(depth) + "- [" + escapeHeading(page.title) + "](pages/" + page.pageId + "/page.md)");
+    for (const childId of childrenByParent.get(pageId) ?? []) appendPage(childId, depth + 1);
+  };
+  appendPage(source.rootPageId, 0);
+
+  const additional = source.treeNodes.filter((node) => !visited.has(node.pageId));
+  if (additional.length > 0) {
+    lines.push("", "## Additional exported pages", "");
+    for (const node of additional) appendPage(node.pageId, 0);
+  }
+  return lines.join("\n") + "\n";
 }
 
 async function safeLstat(path: string) {

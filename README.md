@@ -28,7 +28,8 @@ Phase 19として、TypeScript / Node.js基盤、固定されたOpenAPI v2 metad
 reviewed policy catalog、HTTPS設定、Basic認証、注入可能HTTP executor、
 lossless JSON response処理、初期20 API v2 read-only operationのCLI call、page ID主体の
 `page.export-subtree` snapshot export、添付ファイルのstreaming保存、complete
-snapshotを入力にするoffline `snapshot.export-markdown`、およびcomplete snapshotと
+snapshotを入力にするoffline `snapshot.export-markdown`（人間用の階層ナビゲーション
+`index.md`を含む）、およびcomplete snapshotと
 編集済みMarkdownから候補Storage XML・差分・immutable update planを生成する
 offline `page.prepare-markdown-update`、reviewed policy・`UPDATE` permission・
 confirmationを備えたAPI v2忠実操作 `api.v2.updatePage`、およびimmutable planを

@@ -32,6 +32,7 @@ input for a Confluence write operation in this release.
 
 ```text
 <outputDirectory>/
+├── index.md
 ├── markdown-export.json
 ├── tree.json
 └── pages/
@@ -53,6 +54,20 @@ Page title changes and page moves therefore change `page.md` metadata or
 `tree.json` is copied byte-for-byte from the finalized source snapshot. The
 source snapshot root directory itself is deliberately not recorded, so the
 derived output can be relocated independently.
+
+### index.md
+
+index.md is a generated, human-facing navigation file. It is not a Confluence
+page body and is never used as a Markdown-to-Storage input. It contains the
+root page and each exported descendant as relative links to their stable
+pages/<pageId>/page.md locations, indented by the snapshot's
+traversalParentPageId relationship.
+
+The index has no export timestamp, local path, credential, or page content
+other than the API page titles. It is therefore deterministic for an unchanged
+snapshot. If a legacy or externally constructed snapshot lacks a usable parent
+relationship for one written page, that page is listed under Additional
+exported pages rather than being attached speculatively.
 
 ## Page artifacts
 
