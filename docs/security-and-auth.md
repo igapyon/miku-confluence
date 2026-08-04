@@ -20,9 +20,11 @@ write operations must not bypass.
 
 Metadata commands and dry-run do not require these variables.
 
-The application does not read `.env` files itself, create credential files,
+The application does not read `.env` files itself, write credential values,
 write shell profiles, prompt for credentials, or accept a token on the command
-line or in operation JSON.
+line or in operation JSON. The explicit `config init` command may create a
+values-empty `.env` template when it does not already exist; it never loads or
+overwrites that file.
 
 ## Base URL validation
 
@@ -55,6 +57,11 @@ or process arguments.
 Basic auth is suitable for the initial local CLI and manual/script use. OAuth
 2.0 (3LO) must be reconsidered before public integration-style distribution,
 as recorded in `GOAL.md`.
+
+The current direct-site adapter requires an Atlassian API token created without
+scopes. Scoped API tokens use the separate Atlassian API gateway and are not
+compatible with this adapter's `<site-origin>/wiki/api/v2` endpoint. See
+[Atlassian API Token Setup](atlassian-api-token.md).
 
 ## Permission boundaries
 
@@ -172,7 +179,7 @@ Content-Length as the sole enforcement mechanism.
 
 ## Filesystem rules
 
-For `page.export-subtree`:
+For `page.export-subtree` and `snapshot.export-markdown`:
 
 - output directory is explicit and has no implicit default
 - the final path must not exist
@@ -187,14 +194,23 @@ For `page.export-subtree`:
 - cleanup targets only the process-owned staging directory
 - no existing destination is deleted, emptied, or replaced in v1
 
+For `snapshot.export-markdown`, the input snapshot root and its `pages/`
+directory must be non-symbolic-link directories; every page and attachment
+artifact opened by the converter must be a regular, non-symbolic-link file.
+The workflow reads no environment variable and makes no network request. It
+refuses source snapshots that are incomplete or whose required manifest, tree,
+page JSON, or storage XML artifacts are unsafe or malformed.
+
 Attachment bytes are streamed to a temporary file, counted and hashed, then
 renamed into the attachment directory only after successful completion.
 
 ## Snapshot privacy
 
 Page content and attachments may themselves be confidential. The CLI does not
-upload, publish, commit, index, summarize, or scan snapshot content. The user
-selects the output location and is responsible for its access control.
+upload, publish, commit, or index snapshot content. `snapshot.export-markdown`
+reads only the caller-selected local snapshot to write its local derived view;
+it does not contact an external service. The user selects output locations and
+is responsible for their access control.
 
 Snapshots contain no credential material added by miku-confluence. They may
 contain author/account IDs and page content because those are part of the
@@ -209,3 +225,6 @@ external connection is attempted.
 An optional live read-only smoke command is separate, requires explicit user
 execution, and never writes captured API response bodies into repository
 fixtures or logs.
+
+For the operator-facing setup and execution sequence, see
+[Live Read-only Export Guide](live-readonly-export.md).

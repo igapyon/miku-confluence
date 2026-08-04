@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "miku-confluence.normalized-markdown/v1",
+  "profileVersion": "miku-confluence.markdown-storage-profile/v1",
+  "title": "Example page",
+  "blocks": [
+    {
+      "type": "paragraph",
+      "children": [{ "type": "text", "value": "Original paragraph." }]
+    }
+  ]
+}

@@ -3,12 +3,12 @@
 ## Checked source
 
 This mapping was checked against the official Confluence Cloud REST API v2
-OpenAPI document on 2026-08-03.
+OpenAPI document on 2026-08-04.
 
 | Field | Value |
 | --- | --- |
 | Source | <https://dac-static.atlassian.com/cloud/confluence/openapi-v2.v3.json> |
-| Retrieved at | `2026-08-03T13:38:49Z` |
+| Retrieved at | `2026-08-04T00:14:54.111Z` |
 | OpenAPI version | `3.0.3` |
 | API `info.version` | `2.0.0` |
 | SHA-256 | `c4bd1ed570f21cd6dee2360d9cda0d5aa09933233491c8286d60cc4fa16c5df5` |
@@ -17,7 +17,7 @@ OpenAPI document on 2026-08-03.
 The online document can change without the `info.version` changing. The source
 digest and generated-operation diff are the compatibility anchors.
 
-## Initial operation table
+## Implemented operation table
 
 | CLI operation | Official operation ID | Method and v2 path | OAuth scope | Policy |
 | --- | --- | --- | --- | --- |
@@ -25,9 +25,109 @@ digest and generated-operation diff are the compatibility anchors.
 | `api.v2.getPageDirectChildren` | `getPageDirectChildren` | `GET /pages/{id}/direct-children` | `read:hierarchical-content:confluence` | READ, implemented; Phase 3 |
 | `api.v2.getPageAttachments` | `getPageAttachments` | `GET /pages/{id}/attachments` | `read:attachment:confluence` | READ, implemented; Phase 3 |
 | `api.v2.getAttachmentById` | `getAttachmentById` | `GET /attachments/{id}` | `read:attachment:confluence` | READ, implemented; Phase 3 |
+| `api.v2.getAttachmentLabels` | `getAttachmentLabels` | `GET /attachments/{id}/labels` | `read:attachment:confluence` | READ, implemented; Phase 11 |
+| `api.v2.getBlogPosts` | `getBlogPosts` | `GET /blogposts` | `read:page:confluence` | READ, implemented; Phase 12 |
+| `api.v2.getBlogPostById` | `getBlogPostById` | `GET /blogposts/{id}` | `read:page:confluence` | READ, implemented; Phase 12 |
+| `api.v2.getBlogPostLabels` | `getBlogPostLabels` | `GET /blogposts/{id}/labels` | `read:page:confluence` | READ, implemented; Phase 13 |
+| `api.v2.getCustomContentByType` | `getCustomContentByType` | `GET /custom-content` | `read:custom-content:confluence` | READ, implemented; Phase 14 |
+| `api.v2.getCustomContentById` | `getCustomContentById` | `GET /custom-content/{id}` | `read:custom-content:confluence` | READ, implemented; Phase 14 |
+| `api.v2.getLabels` | `getLabels` | `GET /labels` | `read:label:confluence` | READ, implemented; Phase 9 |
+| `api.v2.getLabelAttachments` | `getLabelAttachments` | `GET /labels/{id}/attachments` | `read:attachment:confluence` | READ, implemented; Phase 11 |
+| `api.v2.getLabelBlogPosts` | `getLabelBlogPosts` | `GET /labels/{id}/blogposts` | `read:page:confluence` | READ, implemented; Phase 13 |
+| `api.v2.getLabelPages` | `getLabelPages` | `GET /labels/{id}/pages` | `read:page:confluence` | READ, implemented; Phase 9 |
+| `api.v2.getPageLabels` | `getPageLabels` | `GET /pages/{id}/labels` | `read:page:confluence` | READ, implemented; Phase 10 |
+| `api.v2.getPages` | `getPages` | `GET /pages` | `read:page:confluence` | READ, implemented; Phase 8 |
+| `api.v2.getPagesInSpace` | `getPagesInSpace` | `GET /spaces/{id}/pages` | `read:page:confluence` | READ, implemented; Phase 8 |
+| `api.v2.getSpaces` | `getSpaces` | `GET /spaces` | `read:space:confluence` | READ, implemented; Phase 8 |
+| `api.v2.getSpaceById` | `getSpaceById` | `GET /spaces/{id}` | `read:space:confluence` | READ, implemented; Phase 8 |
+| `api.v2.getSpaceLabels` | `getSpaceLabels` | `GET /spaces/{id}/labels` | `read:space:confluence` | READ, implemented; Phase 10 |
 
-All four also declare Basic auth and Connect `READ` in the checked OpenAPI.
+All twenty also declare Basic auth and Connect `READ` in the checked OpenAPI.
 None is deprecated or experimental in that source.
+
+## Space and Page listing (Phase 8)
+
+The four Phase 8 operations are API-faithful, single-request reads. They never
+follow a response cursor automatically. Each list result exposes the reviewed
+`Link` header and response body so a caller can inspect or explicitly use the
+next cursor.
+
+| Operation | Key input policy |
+| --- | --- |
+| `api.v2.getSpaces` | filters visible spaces; `ids` is a decimal-string array and `keys`, labels, status, sort, cursor, and limit retain their OpenAPI names |
+| `api.v2.getSpaceById` | path `id` is a decimal string; `description-format` and reviewed include flags are optional |
+| `api.v2.getPages` | `id` and `space-id` filters are decimal-string arrays; status, title, body-format, subtype, cursor, and limit are optional |
+| `api.v2.getPagesInSpace` | path `id` is a decimal string; depth, sort, status, title, body-format, cursor, and limit are optional |
+
+The source schemas describe these ID values as `int64`. To avoid JavaScript
+precision loss, all scalar path IDs and `int64` filter arrays use decimal
+strings locally. Arrays are serialized as repeated query keys rather than a
+custom comma-joined encoding; this is the existing faithful request-builder
+rule for OpenAPI array parameters.
+
+## Label discovery and label-page listing (Phase 9)
+
+`api.v2.getLabels` exposes one cursor page of labels, while
+`api.v2.getLabelPages` lists one cursor page of pages for the decimal-string
+label path ID. Both are API-faithful single-request reads. `getLabels` accepts
+decimal-string `label-id` filters, label prefix filters, cursor, limit, and the
+reviewed `LabelSortOrder`; `getLabelPages` accepts decimal-string `space-id`
+filters, body format, page sort, cursor, and limit. Their array query values
+use the same repeated-key encoding and the latter rejects more than the
+OpenAPI maximum of 100 space IDs.
+
+## Page and Space label relations (Phase 10)
+
+`api.v2.getPageLabels` and `api.v2.getSpaceLabels` each expose the labels of
+one decimal-string path ID in one cursor-page response. The page endpoint
+permits `my`, `team`, `global`, or `system` prefix filtering; the space endpoint
+permits `my` or `team`. Both preserve the OpenAPI parameter names for prefix,
+cursor, and limit, and normalize the malformed source `sort` schema to the
+reviewed `LabelSortOrder` string enum. No cursor is followed automatically.
+
+## Attachment and Label relations (Phase 11)
+
+`api.v2.getAttachmentLabels` returns one cursor page of labels for a
+decimal-string attachment ID, with the same page-label prefix enum and reviewed
+`LabelSortOrder` normalization. `api.v2.getLabelAttachments` returns one cursor
+page of attachments for a decimal-string label ID; its `sort` parameter remains
+the official `AttachmentSortOrder`. Neither operation automatically follows a
+cursor.
+
+## Blogpost list and get (Phase 12)
+
+`api.v2.getBlogPosts` returns one cursor page of blogposts. Its `id` and
+`space-id` filters are decimal-string arrays; sort, status, title, body format,
+cursor, and limit retain their official names. `api.v2.getBlogPostById` takes a
+decimal-string path ID and exposes the official body, status, version, and
+include query flags. Neither operation follows a response cursor automatically.
+
+## Blogpost and Label relations (Phase 13)
+
+`api.v2.getBlogPostLabels` returns one cursor page of labels for a
+decimal-string Blogpost ID, with the content-label prefix enum and reviewed
+`LabelSortOrder` normalization. `api.v2.getLabelBlogPosts` returns one cursor
+page of Blogposts for a decimal-string label ID, preserving optional
+decimal-string `space-id` filters, body format, `BlogPostSortOrder`, cursor,
+and limit. Neither operation automatically follows a cursor.
+
+## Custom Content list and get (Phase 14)
+
+`api.v2.getCustomContentByType` requires the official custom content `type`
+string and returns one cursor page. Optional content IDs and space IDs are
+decimal-string arrays with their OpenAPI item limits; sort, cursor, limit, and
+body format retain their source names. `api.v2.getCustomContentById` takes a
+decimal-string path ID and exposes raw/storage-compatible body formats plus the
+official version/include flags. Neither operation follows a cursor automatically.
+
+## Deferred read-only coverage after Phase 14
+
+The following resource families remain absent from the executable catalog until
+a concrete product Workflow requires them: likes, comments, content properties,
+versions, classification, operations, Custom Content relations, and the
+space-scoped `getCustomContentByTypeInSpace`. The global Custom Content list
+already accepts `space-id`, so the space-specific variant is not required for
+the current core read use case.
 
 ## `api.v2.getPageById`
 

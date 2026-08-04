@@ -10,14 +10,34 @@ describe("operation catalog", () => {
     expect(result.schemaVersion).toBe(1);
     expect(names).toEqual([
       "api.v2.getAttachmentById",
+      "api.v2.getAttachmentLabels",
+      "api.v2.getBlogPostById",
+      "api.v2.getBlogPostLabels",
+      "api.v2.getBlogPosts",
       "api.v2.getChildPages",
+      "api.v2.getCustomContentById",
+      "api.v2.getCustomContentByType",
+      "api.v2.getLabelAttachments",
+      "api.v2.getLabelBlogPosts",
+      "api.v2.getLabelPages",
+      "api.v2.getLabels",
       "api.v2.getPageAttachments",
       "api.v2.getPageById",
       "api.v2.getPageDirectChildren",
+      "api.v2.getPageLabels",
+      "api.v2.getPages",
+      "api.v2.getPagesInSpace",
+      "api.v2.getSpaceById",
+      "api.v2.getSpaceLabels",
+      "api.v2.getSpaces",
       "page.export-subtree",
+      "page.prepare-markdown-update",
+      "snapshot.export-markdown",
     ]);
     expect(result.operations.filter((entry) => entry.kind === "api" && entry.name !== "api.v2.getChildPages").every((entry) => entry.executable)).toBe(true);
     expect(result.operations.find((entry) => entry.name === "page.export-subtree")?.executable).toBe(true);
+    expect(result.operations.find((entry) => entry.name === "page.prepare-markdown-update")?.executable).toBe(true);
+    expect(result.operations.find((entry) => entry.name === "snapshot.export-markdown")?.executable).toBe(true);
     expect(result.operations.find((entry) => entry.name === "api.v2.getChildPages")?.coverage).toBe("excluded");
   });
 
@@ -47,7 +67,7 @@ describe("operation catalog", () => {
     expect(confluenceV2OpenApiSource).toMatchObject({
       infoVersion: "2.0.0",
       openApiVersion: "3.0.3",
-      retrievedAt: "2026-08-03T13:38:49Z",
+      retrievedAt: "2026-08-04T00:14:54.111Z",
       sha256: "c4bd1ed570f21cd6dee2360d9cda0d5aa09933233491c8286d60cc4fa16c5df5",
       serverTemplate: "https://{your-domain}/wiki/api/v2",
     });

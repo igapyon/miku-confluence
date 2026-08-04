@@ -5,11 +5,15 @@ import type { FetchLike } from "./adapters/confluence-v2/http-client.js";
 import { nextPageUrl } from "./adapters/confluence-v2/pagination.js";
 import { prepareRelativeApiRequest } from "./adapters/confluence-v2/request-builder.js";
 import { filesystemSnapshotStorage } from "./adapters/filesystem/snapshot-writer.js";
+import { exportSnapshotAsMarkdown } from "./adapters/filesystem/markdown-export.js";
+import { prepareMarkdownUpdateFromSnapshot } from "./adapters/filesystem/markdown-update-prepare.js";
 import { confluenceV2OpenApiSource } from "./generated/confluence-v2-operations.js";
 import { operationNotImplementedDiagnostic } from "./core/diagnostics.js";
 import { allowsPermission } from "./core/permissions.js";
 import { describeCatalogEntry, findApiOperationDefinition, listCatalogEntries } from "./core/operation-catalog.js";
 import { parseExportSubtreeInput, runExportSubtree } from "./core/workflows/export-subtree.js";
+import { exportMarkdownDryRun, exportMarkdownFailure, parseExportMarkdownInput } from "./core/workflows/export-markdown.js";
+import { parsePrepareMarkdownUpdateInput, prepareMarkdownUpdateDryRun, prepareMarkdownUpdateFailure } from "./core/workflows/prepare-markdown-update.js";
 import type { ConfluenceEnvironment } from "./adapters/confluence-v2/access-context.js";
 import type { ApiExecutionEnvelope, CatalogEntry, OperationFailureEnvelope, Permission, WorkflowExecutionEnvelope } from "./core/types.js";
 
@@ -158,6 +162,48 @@ export async function runExportSubtreeWorkflow(options: RunExportSubtreeOptions)
       },
     },
   }, false);
+}
+
+export interface RunExportMarkdownOptions {
+  readonly callPermissions: ReadonlySet<Permission>;
+  readonly dryRun: boolean;
+  readonly input: unknown;
+}
+
+export async function runExportMarkdownWorkflow(options: RunExportMarkdownOptions): Promise<WorkflowExecutionEnvelope> {
+  const parsed = parseExportMarkdownInput(options.input);
+  if (parsed.ok === false) return exportMarkdownFailure([parsed.diagnostic]);
+  if (!options.callPermissions.has("READ")) {
+    return exportMarkdownFailure([{
+      severity: "error",
+      code: "PERMISSION_REQUIRED",
+      message: "The call-level permission set does not allow this operation.",
+      operation: "snapshot.export-markdown",
+    }]);
+  }
+  if (options.dryRun) return exportMarkdownDryRun(parsed.value);
+  return exportSnapshotAsMarkdown(parsed.value);
+}
+
+export interface RunPrepareMarkdownUpdateOptions {
+  readonly callPermissions: ReadonlySet<Permission>;
+  readonly dryRun: boolean;
+  readonly input: unknown;
+}
+
+export async function runPrepareMarkdownUpdateWorkflow(options: RunPrepareMarkdownUpdateOptions): Promise<WorkflowExecutionEnvelope> {
+  const parsed = parsePrepareMarkdownUpdateInput(options.input);
+  if (parsed.ok === false) return prepareMarkdownUpdateFailure([parsed.diagnostic]);
+  if (!options.callPermissions.has("READ")) {
+    return prepareMarkdownUpdateFailure([{
+      severity: "error",
+      code: "PERMISSION_REQUIRED",
+      message: "The call-level permission set does not allow this operation.",
+      operation: "page.prepare-markdown-update",
+    }]);
+  }
+  if (options.dryRun) return prepareMarkdownUpdateDryRun(parsed.value);
+  return prepareMarkdownUpdateFromSnapshot(parsed.value);
 }
 
 function apiFailure(

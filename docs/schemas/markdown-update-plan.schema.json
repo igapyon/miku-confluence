@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/markdown-update-plan.schema.json",
+  "title": "miku-confluence Markdown update plan v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "profileVersion",
+    "page",
+    "source",
+    "artifacts",
+    "assessment",
+    "safety",
+    "planDigest"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "miku-confluence.markdown-update-plan/v1"
+    },
+    "profileVersion": {
+      "const": "miku-confluence.markdown-storage-profile/v1"
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "status", "baseVersion"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9]+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "status": { "const": "current" },
+        "baseVersion": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshotSchemaVersion", "openApiSha256"],
+      "properties": {
+        "snapshotSchemaVersion": { "const": "miku-confluence.export/v1" },
+        "openApiSha256": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseStorage", "initialMarkdown", "workingMarkdown", "diagnostics"],
+      "properties": {
+        "baseStorage": { "$ref": "#/$defs/artifact" },
+        "initialMarkdown": { "$ref": "#/$defs/artifact" },
+        "workingMarkdown": { "$ref": "#/$defs/artifact" },
+        "candidateStorage": { "$ref": "#/$defs/artifact" },
+        "previewMarkdown": { "$ref": "#/$defs/artifact" },
+        "equivalence": { "$ref": "#/$defs/artifact" },
+        "diff": { "$ref": "#/$defs/artifact" },
+        "diagnostics": { "$ref": "#/$defs/artifact" }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "generation",
+        "baseChange",
+        "roundTrip",
+        "applyAction",
+        "applyEligible",
+        "blockerCount"
+      ],
+      "properties": {
+        "generation": { "enum": ["complete", "blocked"] },
+        "baseChange": { "enum": ["no-op", "material-change", "unknown"] },
+        "roundTrip": {
+          "enum": ["not-run", "byte-identical", "structurally-equivalent", "material-difference", "invalid"]
+        },
+        "applyAction": { "enum": ["no-op", "update", "blocked"] },
+        "applyEligible": { "type": "boolean" },
+        "blockerCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "method", "pageId", "status", "title", "bodyRepresentation", "nextVersion"],
+      "properties": {
+        "operation": { "const": "api.v2.updatePage" },
+        "method": { "const": "PUT" },
+        "pageId": { "type": "string", "pattern": "^[0-9]+$" },
+        "status": { "const": "current" },
+        "title": { "type": "string", "minLength": 1 },
+        "bodyRepresentation": { "const": "storage" },
+        "nextVersion": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requiredPermission", "confirmation", "automaticRetry", "automaticMerge"],
+      "properties": {
+        "requiredPermission": { "const": "UPDATE" },
+        "confirmation": { "const": "plan-digest" },
+        "automaticRetry": { "const": false },
+        "automaticMerge": { "const": false }
+      }
+    },
+    "planDigest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "canonicalization", "value"],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "canonicalization": { "const": "RFC8785" },
+        "value": { "$ref": "#/$defs/digest" }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/-]+$"
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "$ref": "#/$defs/relativePath" },
+        "sha256": { "$ref": "#/$defs/digest" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "assessment": {
+            "properties": { "applyAction": { "const": "update" } },
+            "required": ["applyAction"]
+          }
+        },
+        "required": ["assessment"]
+      },
+      "then": {
+        "required": ["request"],
+        "properties": {
+          "artifacts": {
+            "required": ["candidateStorage", "previewMarkdown", "equivalence", "diff"]
+          },
+          "assessment": {
+            "properties": {
+              "generation": { "const": "complete" },
+              "baseChange": { "const": "material-change" },
+              "roundTrip": { "enum": ["byte-identical", "structurally-equivalent"] },
+              "applyEligible": { "const": true },
+              "blockerCount": { "const": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "assessment": {
+            "properties": { "applyAction": { "const": "no-op" } },
+            "required": ["applyAction"]
+          }
+        },
+        "required": ["assessment"]
+      },
+      "then": {
+        "not": { "required": ["request"] },
+        "properties": {
+          "artifacts": {
+            "required": ["candidateStorage", "previewMarkdown", "equivalence", "diff"]
+          },
+          "assessment": {
+            "properties": {
+              "generation": { "const": "complete" },
+              "baseChange": { "const": "no-op" },
+              "roundTrip": { "enum": ["byte-identical", "structurally-equivalent"] },
+              "applyEligible": { "const": false },
+              "blockerCount": { "const": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "assessment": {
+            "properties": { "applyAction": { "const": "blocked" } },
+            "required": ["applyAction"]
+          }
+        },
+        "required": ["assessment"]
+      },
+      "then": {
+        "not": { "required": ["request"] },
+        "properties": {
+          "assessment": {
+            "properties": {
+              "applyEligible": { "const": false },
+              "blockerCount": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

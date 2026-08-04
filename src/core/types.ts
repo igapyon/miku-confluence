@@ -140,19 +140,43 @@ export interface ExportSubtreeResult {
   readonly rootPageId: string;
 }
 
+export interface MarkdownExportCounts {
+  readonly attachmentsCopied: number;
+  readonly pagesConverted: number;
+  readonly pagesWithWarnings: number;
+}
+
+export interface MarkdownExportResult {
+  readonly complete: boolean;
+  readonly counts: MarkdownExportCounts;
+  readonly inputDirectory: string;
+  readonly outputDirectory: string;
+}
+
+export interface MarkdownUpdatePrepareResult {
+  readonly action: "blocked" | "no-op" | "update";
+  readonly applyEligible: boolean;
+  readonly outputDirectory: string;
+  readonly pageId: string;
+  readonly planDigest: string;
+}
+
+export interface WorkflowPlan {
+  readonly artifacts: readonly string[];
+  readonly includeAttachments?: boolean;
+  readonly inputDirectory?: string;
+  readonly maxDepth?: number;
+  readonly outputDirectory: string;
+  readonly rootPageId?: string;
+}
+
 export interface WorkflowExecutionEnvelope {
   readonly diagnostics: readonly Diagnostic[];
   readonly dryRun?: true;
   readonly kind: "workflow";
-  readonly operation: "page.export-subtree";
-  readonly plan?: {
-    readonly artifacts: readonly string[];
-    readonly includeAttachments: boolean;
-    readonly maxDepth: number;
-    readonly outputDirectory: string;
-    readonly rootPageId: string;
-  };
-  readonly result?: ExportSubtreeResult;
+  readonly operation: string;
+  readonly plan?: WorkflowPlan;
+  readonly result?: ExportSubtreeResult | MarkdownExportResult | MarkdownUpdatePrepareResult;
   readonly schemaVersion: 1;
   readonly success: boolean;
 }

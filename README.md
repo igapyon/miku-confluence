@@ -24,10 +24,13 @@ CLI
 
 ## 現在の実装状態
 
-Phase 6として、TypeScript / Node.js基盤、固定されたOpenAPI v2 metadata、
+Phase 16として、TypeScript / Node.js基盤、固定されたOpenAPI v2 metadata、
 reviewed policy catalog、HTTPS設定、Basic認証、注入可能HTTP executor、
-lossless JSON response処理、初期4 API v2 operationのCLI call、page ID主体の
-`page.export-subtree` snapshot export、添付ファイルのstreaming保存を実装済みです。
+lossless JSON response処理、初期20 API v2 read-only operationのCLI call、page ID主体の
+`page.export-subtree` snapshot export、添付ファイルのstreaming保存、complete
+snapshotを入力にするoffline `snapshot.export-markdown`、およびcomplete snapshotと
+編集済みMarkdownから候補Storage XML・差分・immutable update planを生成する
+offline `page.prepare-markdown-update` を実装済みです。
 
 ```text
 npm install
@@ -37,8 +40,9 @@ node bundle/miku-confluence.mjs operations describe api.v2.getPageById
 ```
 
 metadataコマンドと `--dry-run` はcredential、Confluence接続、filesystemへの
-書込みを必要としません。初期4 API v2 operationと
-`page.export-subtree` は `implemented` として `call` 可能です。snapshotは
+書込みを必要としません。初期20 API v2 read-only operation、`page.export-subtree`、
+`snapshot.export-markdown` と `page.prepare-markdown-update` は `implemented` として
+`call` 可能です。snapshotは
 `pages/<pageId>/` と `tree.json` に保存され、既存の出力先は上書きしません。
 `includeAttachments: true` ではmetadata cursor走査、安全なredirect処理、
 streaming byte上限付きbinary保存を実行します。
@@ -64,9 +68,27 @@ credential fileが含まれないことを検査します。`archive:source` は
 read-only exportには、環境変数 `MIKU_CONFLUENCE_BASE_URL`、
 `MIKU_CONFLUENCE_EMAIL`、`MIKU_CONFLUENCE_API_TOKEN` を指定します。
 
+実Confluenceへのread-only接続、root-only smoke、snapshot確認とcredentialの
+扱いは、[Live Read-only Export Guide](docs/live-readonly-export.md) を参照してください。
+Atlassian API tokenの作成と `.env` への設定は、
+[Atlassian API Token Setup](docs/atlassian-api-token.md) を参照してください。
+
 ```text
 node bundle/miku-confluence.mjs call page.export-subtree --input export-input.json
+node bundle/miku-confluence.mjs call snapshot.export-markdown --input markdown-input.json
+node bundle/miku-confluence.mjs call page.prepare-markdown-update --input markdown-update-input.json
 ```
+
+Markdown出力のレイアウト、storage XMLの未対応要素を明示的なfallbackとして
+残す方針、attachment mappingは
+[Snapshot-to-Markdown Format](docs/markdown-export-format.md) を参照してください。
+
+将来のPage更新に先立つMarkdown/Storageの書込み可能範囲、構造同値性、
+no-op判定、immutable plan artifactは
+[Markdown/Storage Writable Profile v1](docs/markdown-storage-write-profile.md) に
+規範化しています。Phase 16のprepareはローカルfilesystemだけを扱い、credential、
+環境変数、network、Confluenceへの書込みには触れません。実際のPUTを伴うapply操作は
+まだ実装していません。
 
 ## AI Agent Notes
 
@@ -74,7 +96,7 @@ node bundle/miku-confluence.mjs call page.export-subtree --input export-input.js
 
 ## ステータス
 
-Phase 6 complete — distributable CLI bundle, runtime, package, and source archive checks
+Phase 16 complete — offline Markdown update prepare, canonical Storage candidate, equivalence, and immutable plan artifacts
 
 ## ライセンス
 

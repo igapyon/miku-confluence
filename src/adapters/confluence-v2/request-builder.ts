@@ -158,6 +158,12 @@ function validateSchema(value: unknown, schema: JsonObject, path: string): Input
   if (typeof value === "number" && typeof schema.minimum === "number" && value < schema.minimum) return invalidInput(path, "is below the minimum");
   if (typeof value === "number" && typeof schema.maximum === "number" && value > schema.maximum) return invalidInput(path, "is above the maximum");
   if (Array.isArray(schema.enum) && !schema.enum.some((candidate) => candidate === value)) return invalidInput(path, "is not an allowed value");
+  if (Array.isArray(value) && typeof schema.maxItems === "number" && value.length > schema.maxItems) {
+    return invalidInput(path, "has too many items");
+  }
+  if (Array.isArray(value) && typeof schema.minItems === "number" && value.length < schema.minItems) {
+    return invalidInput(path, "has too few items");
+  }
 
   if (Array.isArray(value) && isJsonObject(schema.items)) {
     for (let index = 0; index < value.length; index += 1) {

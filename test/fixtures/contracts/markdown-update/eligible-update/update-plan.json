@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "miku-confluence.markdown-update-plan/v1",
+  "profileVersion": "miku-confluence.markdown-storage-profile/v1",
+  "page": {
+    "id": "100",
+    "title": "Example page",
+    "status": "current",
+    "baseVersion": 1
+  },
+  "source": {
+    "snapshotSchemaVersion": "miku-confluence.export/v1",
+    "openApiSha256": "c4bd1ed570f21cd6dee2360d9cda0d5aa09933233491c8286d60cc4fa16c5df5"
+  },
+  "artifacts": {
+    "baseStorage": { "path": "artifacts/base.storage.xml", "sha256": "72f8b63a5d643d7d79f294e08e5402c172d097586a6b55ab90d56bfbf413b591" },
+    "initialMarkdown": { "path": "artifacts/initial.md", "sha256": "ac3f9f7d59002805cb622e0c3706c05e15ba6712b05ddcef875ff14791be7d9f" },
+    "workingMarkdown": { "path": "artifacts/working.md", "sha256": "7fb29c040a6823f00d0545eeeb76b2457594738f2dde962fd15fbe317ca6c8d8" },
+    "candidateStorage": { "path": "artifacts/candidate.storage.xml", "sha256": "6b6848509bde923c997c886700fdfe73f1653489f867966b2c01b735f04f9864" },
+    "previewMarkdown": { "path": "artifacts/preview.md", "sha256": "03ca0e795ecbf9e7482e0847d85e025aa2b10e191891d63598232f910165bebe" },
+    "equivalence": { "path": "artifacts/equivalence.json", "sha256": "6def65cbeff92c1fc19c11a5672696617c5cc03ffee15af3d98097cc4e8b53f8" },
+    "diff": { "path": "artifacts/diff.patch", "sha256": "f78db3960f98579796c3a495ac229c1defb8277f2834f16892efb94dc2947994" },
+    "diagnostics": { "path": "artifacts/diagnostics.json", "sha256": "6a7deb174ecab37a421631857d5805d2e6b58cc6bd5a87050cd40b1b4e568982" }
+  },
+  "assessment": {
+    "generation": "complete",
+    "baseChange": "material-change",
+    "roundTrip": "structurally-equivalent",
+    "applyAction": "update",
+    "applyEligible": true,
+    "blockerCount": 0
+  },
+  "request": {
+    "operation": "api.v2.updatePage",
+    "method": "PUT",
+    "pageId": "100",
+    "status": "current",
+    "title": "Example page",
+    "bodyRepresentation": "storage",
+    "nextVersion": 2
+  },
+  "safety": {
+    "requiredPermission": "UPDATE",
+    "confirmation": "plan-digest",
+    "automaticRetry": false,
+    "automaticMerge": false
+  },
+  "planDigest": {
+    "algorithm": "sha256",
+    "canonicalization": "RFC8785",
+    "value": "56ea316b402d261b393df43b345869a34bacd4a30e3a6cf10246ed9c86f7c7ed"
+  }
+}

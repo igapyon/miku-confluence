@@ -29,19 +29,40 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 - `src/generated/confluence-v2-operations.ts` は固定OpenAPIから生成され、source schemaと精度保護用のeffective schemaを保持する
 - `operations list/describe` はreview済みの planned / implemented / excluded catalogをcredentialなし・networkなしで公開する。Phase 1では全entryをplannedとして安全に拒否し、実装済みentryだけを後続Phaseでexecutableへ移す
 - Phase 2を完了し、HTTPS origin検証、環境permission解析、Basic authorization生成、OpenAPI metadataに基づくpath/query検証・組立、injected fetch、manual redirect、timeout、safe header allowlist、lossless JSON、HTTP/network error正規化を実装した
-- executorはenvironment permissionを再検査する。実テナントへ接続する通常テストは存在しない
+- executorはenvironment permissionを再検査する。テナント（接続先Confluenceサイト）へ接続する通常テストは存在しない
 - Phase 3を完了し、初期4 API operationをimplementedへ移した。CLI `call` はstdin/file JSON、`--allow`、`--dry-run`、safe `--verbose` を扱い、実行時はglobal fetchを明示注入する
 - API faithful operationは常に1 HTTP requestだけを行う。`pagination.ts` のbounded iteratorはWorkflow専用で、same-origin・同collection path・cycle・上限を検査する
 - Phase 4を完了し、`page.export-subtree` をimplementedへ移した。Workflowは公開API operation portを介してpage取得とdirect-childrenを呼び、BFS、page ID主体のtree、non-page child診断、重複/cycle/limitによるpartial snapshot、stagingからのfinalizeを実装した
 - Phase 5を完了し、`includeAttachments: true` でpage attachment metadataをcursor走査する。API metadata取得、same-origin initial link検証、最大5 redirect、cross-originへのcredential非転送、streaming byte limit、`content.json`を実装した
 - attachment snapshotは `pages/<pageId>/attachments/<attachmentId>/` にmetadata、content manifest、binaryを保存する。known download-link fieldsはmetadataからredactし、失敗時はmetadataを残して `complete: false` にする
 - Phase 6を完了し、CLI bundleのAPI/Workflow dry-run、importable runtime、`npm pack --dry-run --json`のrequired/excluded file manifestを検査するscriptと、committed `HEAD`からsource archiveを作るscriptを追加した
+- Phase 7を完了し、complete API v2 snapshotのみを入力にするoffline `snapshot.export-markdown` を追加した。出力はpage ID主体のMarkdownとsidecarで、supported storage要素を変換し、未対応macroは明示fallbackとdiagnosticに残す
+- Markdown変換は環境変数・credential・ネットワークへ触れず、attachment binaryはID主体のderived outputへcopyする
+- Phase 8を完了し、`api.v2.getSpaces`、`api.v2.getSpaceById`、`api.v2.getPages`、`api.v2.getPagesInSpace` をimplementedへ移した。各operationはOpenAPIどおりのpath/query名を受け、listは一cursor pageだけを返す
+- OpenAPIで`int64`のpath IDとfilter arrayはdecimal stringとして扱い、filter arrayは既存契約どおりrepeated query parameterへserializeする
+- Phase 9を完了し、`api.v2.getLabels`と`api.v2.getLabelPages`をimplementedへ移した。label IDはlist結果から取得するcaller inputであり、labelに紐付くPage listは一cursor pageだけを返す
+- `getLabels`のOpenAPIの不整合な`sort` schemaはreviewed `LabelSortOrder`へ正規化し、label/spaceの`int64` filter arrayはdecimal stringとして扱う
+- Phase 10を完了し、`api.v2.getPageLabels`と`api.v2.getSpaceLabels`をimplementedへ移した。既知のPage/Spaceからlabel relationを一cursor pageだけ取得できる
+- 2操作のendpoint固有prefix enumは公式schemaを保持し、共通の`sort` schema anomalyは既存のreviewed `LabelSortOrder`へ正規化する
+- Phase 11を完了し、`api.v2.getAttachmentLabels`と`api.v2.getLabelAttachments`をimplementedへ移した。attachment metadataとlabelから一cursor pageの相互relationを取得できる
+- attachment labelのsource `sort` schema anomalyは既存の`LabelSortOrder`へ正規化し、label attachmentのsortは公式`AttachmentSortOrder`を保持する
+- Phase 12を完了し、`api.v2.getBlogPosts`と`api.v2.getBlogPostById`をimplementedへ移した。blogpostを一cursor pageで発見し、ID主体で個別取得できる
+- blogpost IDとspace ID filterはdecimal stringとし、Blogpost固有のofficial query schemaをそのまま公開する
+- Phase 13を完了し、`api.v2.getBlogPostLabels`と`api.v2.getLabelBlogPosts`をimplementedへ移した。BlogpostとLabelの双方向relationを一cursor pageずつ取得できる
+- Blogpost labelのsource `sort` schema anomalyは既存の`LabelSortOrder`へ正規化し、label Blogpost側は公式`BlogPostSortOrder`を保持する
+- Phase 14を完了し、`api.v2.getCustomContentByType`と`api.v2.getCustomContentById`をimplementedへ移した。typeで一cursor pageを発見し、ID主体で個別取得できる
+- global Custom Content listは`space-id`を受けるためSpace専用variantをdeferredとし、likes/comments/properties/versions等も具体的Workflow要件まで拡張しない
+- Phase 15を完了し、`miku-confluence.markdown-storage-profile/v1`としてwritable Markdown/Storage subset、完全body eligibility、構造同値性、no-op、reference、title方針を規範化した
+- normalized Markdown、equivalence、update diagnostics、update planのJSON Schemaと、eligible update/no-op/unsupported macro fixtureを追加した。Phase 15は契約のみで、write operation、credential、network、PUTを追加していない
+- Phase 16を完了し、`page.prepare-markdown-update` をlocal-only Workflowとして追加した。complete snapshotとregular working Markdownからcanonical candidate Storage XML、preview、diff、equivalence、immutable planをatomicに生成する
+- prepareは`update`、`no-op`、`blocked`を判定する。digest mismatchは出力前に停止し、blocked時もreview artifactを保存する。environment、credential、fetch、network、PUTには触れない
+- OpenAPIのcheckが生成時刻だけで常に差分になる問題を修正し、committed provenance timestampを保持して仕様内容だけを比較するようにした
 - AI agent状態管理用の `GOAL.md`、`TODO.md`、`DECISIONS.md`、`HANDOFF.md` を初期化した
 - `README.md` は状態管理開始前から未追跡だったため、内容を維持したままAI Agent Notesだけを追加した
 
 ## Next Action
 
-- merge後、利用者が指定するroot page IDと新規出力directoryに限定してread-only live smokeを行う。その後の実装作業はIssue #2のsnapshot-to-Markdown変換
+- PLANのPhase 17に従い、`api.v2.updatePage` のrequest body、reviewed policy、`UPDATE` permission、confirmation、mutation-safe dry-runをfake transportで実装する。接続先サイトへのPUTは行わない。
 
 ## Relevant Files
 
@@ -61,6 +82,17 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 - `src/adapters/confluence-v2/attachment-download.ts`: initial link検証、redirect credential分離、streaming download
 - `src/core/workflows/export-subtree.ts`: Workflow input、BFS traversal、API operation port、partial snapshot判定
 - `src/adapters/filesystem/snapshot-writer.ts`: page ID artifact write、staging、existing output拒否、finalize
+- `src/adapters/filesystem/markdown-export.ts`: complete snapshotの安全な検証、atomic derived Markdown output、attachment copy
+- `src/core/markdown/storage-to-markdown.ts`: storage XML DOM parserとsupported Markdown変換、明示fallback
+- `docs/markdown-export-format.md`: Markdown派生出力の公開filesystem契約
+- `docs/markdown-storage-write-profile.md`: Phase 15のnormative writable subsetと、Phase 16の実装済みlocal prepare artifact契約
+- `docs/schemas/markdown-*.schema.json`: normalized tree、equivalence、diagnostics、update planの機械可読契約
+- `test/fixtures/contracts/markdown-update/`: eligible update、no-op、unsupported macroの規範fixture
+- `test/unit/phase15-contracts.test.ts`: artifact digest、plan digest、分類、supported node familyの契約検証
+- `src/core/markdown/markdown-storage-profile.ts`: profile v1のparser、validator、canonical renderer、構造比較
+- `src/adapters/filesystem/markdown-update-prepare.ts`: complete snapshot検証、immutable update plan artifact、atomic writer
+- `src/core/workflows/prepare-markdown-update.ts`: local prepare input parserとdry-run contract
+- `test/unit/prepare-markdown-update.test.ts`: update/no-op/blocked/digest mismatchのoffline検証
 - `scripts/cli-smoke.mjs`, `scripts/runtime-smoke.mjs`, `scripts/pack-check.mjs`, `scripts/create-source-archive.mjs`: Phase 6の配布検証とsource archive
 - `GOAL.md`: プロジェクト全体の目的、完了条件、停止条件
 - `TODO.md`: 段階計画と現在の次作業
@@ -72,7 +104,7 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 
 - `README.md` は未追跡の利用者作成ファイルとして扱い、上書きや破棄をしない
 - GitHub repository、push、PR、ReleaseなどのGitHub操作は人間が担当する
-- 実テナントへの書込み・削除や認証情報ファイル作成は、利用者の明示的な依頼なしに行わない
+- 接続先サイトへの書込み・削除や認証情報ファイル作成は、利用者の明示的な依頼なしに行わない
 
 ## Last Verification
 
@@ -83,3 +115,13 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 - 2026-08-03: Phase 4で `npm test`（37 tests）、`npm run build`、`npm run smoke:cli`、`npm run pack:check`、固定OpenAPI入力によるgenerated metadata checkが成功。BFS、child cursor、stable child order、non-page child、duplicate/cycle partial snapshot、storage byte preservation、CLI workflowをinjected API caller/fake fetchだけで検証した
 - 2026-08-04: Phase 5で `npm test`（41 tests）、`npm run build`、`npm run smoke:cli`、`npm run pack:check`、固定OpenAPI入力によるgenerated metadata checkが成功。attachment metadata cursor、createdAt順、metadata download-link redaction、binary streaming、byte-limit partial snapshot、cross-origin redirectへのcredential非転送をinjected port/fake fetchだけで検証した
 - 2026-08-04: Phase 6で `npm test`（41 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、固定OpenAPI入力によるgenerated metadata checkが成功
+- 2026-08-04: Phase 7で `npm test`（48 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi` が成功。user-authorized local live snapshotをbundleでoffline Markdown変換し、1 page・warning 0・attachment 0を確認した。本文・credentialは出力へ表示していない
+- 2026-08-04: Phase 8で `npm test`（53 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi` が成功。bundleのuser-authorized read-only live smokeで `getSpaces`、`getSpaceById`、`getPages`、`getPagesInSpace` がすべてHTTP 200となり、list結果は各1件を確認した。本文、ID、credentialは出力へ表示していない
+- 2026-08-04: Phase 9で `npm test`（56 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi` が成功。bundleのuser-authorized read-only live smokeで `getLabels`はHTTP 200・1件、取得したlabel IDを表示せず渡した`getLabelPages`はHTTP 200・0件となった。本文、ID、credentialは出力へ表示していない
+- 2026-08-04: Phase 10で `npm test`（58 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi` が成功。bundleのuser-authorized read-only live smokeで `getPageLabels`はHTTP 200・0件、`getSpaceLabels`はHTTP 200・1件となった。本文、ID、credentialは出力へ表示していない
+- 2026-08-04: Phase 11で `npm test`（60 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi` が成功。bundleのuser-authorized read-only live smokeで、表示しないlabel IDを渡した`getLabelAttachments`はHTTP 200・0件となった。attachment→labelはfake transportとbundle dry-runで確認済みである。本文、ID、credentialは出力へ表示していない
+- 2026-08-04: Phase 12で `npm test`（62 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi` が成功。bundleのuser-authorized read-only live smokeで `getBlogPosts`はHTTP 200・0件となった。blogpost個別取得はfake transportとbundle dry-runで確認済みである。本文、ID、credentialは出力へ表示していない
+- 2026-08-04: Phase 13で `npm test`（64 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi` が成功。bundleのuser-authorized read-only live smokeで、表示しないlabel IDを渡した`getLabelBlogPosts`はHTTP 200・0件となった。Blogpost→labelはfake transportとbundle catalog/dry-runで確認済みである。本文、ID、credentialは出力へ表示していない
+- 2026-08-04: Phase 14で `npm test`（66 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check`、公式sourceへの `npm run check:openapi` が成功。Custom Content list/getのURLとschemaはfake transportとbundle catalog/dry-runで確認した。bundleのuser-authorized read-only live smokeは未登録の検証用typeに対して想定どおりHTTP 400となり、credential読込、API到達、HTTP error診断化までを確認した。成功データ取得とは扱わず、本文、ID、credentialは出力へ表示していない
+- 2026-08-04: Phase 15で `npm test`（70 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check` が成功。4 JSON Schemaとeligible update/no-op/unsupported macro fixtureのJSON構文、artifact SHA-256、RFC 8785対象plan digest、構造同値性分類、supported node family、candidate XML parseを検証した。credential、環境変数、network、接続先サイトへのwriteは使用していない
+- 2026-08-04: Phase 16で `npm test`（79 tests）、`npm run build`、`npm run smoke:cli`、`npm run smoke:runtime`、`npm run pack:check` が成功。profile v1のMarkdown/Storage相互変換、canonical candidate、update/no-op/blocked判定、digest mismatch、incomplete snapshot、page mismatch、working Markdown非変更、atomic artifact output、CLIのempty environment/fetch-canaryを検証した。credential、環境変数、network、接続先サイトへのPUTは使用していない

@@ -31,6 +31,6 @@ Read this before starting work, before deciding that work is complete, and whene
 ## Stop
 
 - Jira、Web App、Agent Skills、MCPなど、現在のConfluence CLI本体を越える層を実装対象へ追加する必要が生じた
-- 実テナントへの書込み・削除、認証情報ファイルの作成、またはGitHub上の操作に明示的な利用者許可が必要になった
+- テナント（接続先Confluenceサイト）への書込み・削除、認証情報ファイルの作成、またはGitHub上の操作に明示的な利用者許可が必要になった
 - `TODO.md` の `Retry Log` に同じ原因の失敗が3回記録された
 - 公開配布前の認証方式としてAPIトークン継続かOAuth 2.0 (3LO)移行かを決める必要が生じた

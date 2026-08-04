@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -31,7 +31,7 @@ describe("CLI", () => {
     const versionErr = new StringWritable();
     const versionCode = await main(["node", "miku-confluence", "--version"], stdinFrom(""), versionOut, versionErr);
     expect(versionCode).toBe(0);
-    expect(versionOut.value).toBe("miku-confluence 0.2.0\n");
+    expect(versionOut.value).toBe("miku-confluence 0.3.0\n");
     expect(versionErr.value).toBe("");
 
     const helpOut = new StringWritable();
@@ -53,7 +53,48 @@ describe("CLI", () => {
     expect(payload.schemaVersion).toBe(1);
     expect(payload.operations.find((entry) => entry.name === "api.v2.getPageById")?.executable).toBe(true);
     expect(payload.operations.find((entry) => entry.name === "page.export-subtree")?.executable).toBe(true);
+    expect(payload.operations.find((entry) => entry.name === "snapshot.export-markdown")?.executable).toBe(true);
     expect(stdout.value.endsWith("\n")).toBe(true);
+  });
+
+  it("creates a values-empty .env template only when absent", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "miku-confluence-cli-config-"));
+    const envPath = join(directory, ".env");
+    try {
+      const createdOut = new StringWritable();
+      const createdErr = new StringWritable();
+      const createdCode = await main(
+        ["node", "miku-confluence", "config", "init"],
+        stdinFrom(""),
+        createdOut,
+        createdErr,
+        { workingDirectory: directory },
+      );
+
+      expect(createdCode).toBe(0);
+      expect(createdErr.value).toBe("");
+      expect(JSON.parse(createdOut.value)).toMatchObject({ command: "config.init", success: true, created: true, path: ".env" });
+      expect(await readFile(envPath, "utf8")).toContain('export MIKU_CONFLUENCE_API_TOKEN=""');
+      expect((await stat(envPath)).mode & 0o777).toBe(0o600);
+
+      await writeFile(envPath, "keep this existing file\n", "utf8");
+      const existingOut = new StringWritable();
+      const existingErr = new StringWritable();
+      const existingCode = await main(
+        ["node", "miku-confluence", "config", "init"],
+        stdinFrom(""),
+        existingOut,
+        existingErr,
+        { workingDirectory: directory },
+      );
+
+      expect(existingCode).toBe(0);
+      expect(existingErr.value).toBe("");
+      expect(JSON.parse(existingOut.value)).toMatchObject({ command: "config.init", success: true, created: false, path: ".env" });
+      expect(await readFile(envPath, "utf8")).toBe("keep this existing file\n");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("executes one API request through injected fetch", async () => {
@@ -104,6 +145,57 @@ describe("CLI", () => {
       dryRun: true,
       request: { method: "GET", pathTemplate: "/pages/{id}", relativePath: "/wiki/api/v2/pages/123?body-format=storage" },
     });
+  });
+
+  it("prepares a Markdown update offline without reading configuration or invoking fetch", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "miku-confluence-cli-prepare-"));
+    const snapshotDirectory = join(directory, "snapshot");
+    const workingMarkdownPath = join(directory, "working.md");
+    const outputDirectory = join(directory, "plan");
+    await mkdir(join(snapshotDirectory, "pages", "100"), { recursive: true });
+    const storage = "<p>Prepared body.</p>";
+    await writeFile(join(snapshotDirectory, "export.json"), JSON.stringify({
+      schemaVersion: "miku-confluence.export/v1",
+      complete: true,
+      api: { openApiSha256: "c4bd1ed570f21cd6dee2360d9cda0d5aa09933233491c8286d60cc4fa16c5df5" },
+    }), "utf8");
+    await writeFile(join(snapshotDirectory, "tree.json"), JSON.stringify({
+      schemaVersion: "miku-confluence.tree/v1",
+      nodes: [{ pageId: "100", artifactStatus: "written" }],
+    }), "utf8");
+    await writeFile(join(snapshotDirectory, "pages", "100", "page.api-v2.json"), JSON.stringify({
+      id: "100",
+      status: "current",
+      title: "Prepared page",
+      version: { number: 1 },
+      body: { storage: { value: storage } },
+    }), "utf8");
+    await writeFile(join(snapshotDirectory, "pages", "100", "body.storage.xml"), storage, "utf8");
+    await writeFile(workingMarkdownPath, "# Prepared page\n\nPrepared body.\n", "utf8");
+    let fetchCalls = 0;
+    const fetch: FetchLike = async () => {
+      fetchCalls += 1;
+      throw new Error("offline workflow must not call fetch");
+    };
+    try {
+      const stdout = new StringWritable();
+      const stderr = new StringWritable();
+      const code = await main(
+        ["node", "miku-confluence", "call", "page.prepare-markdown-update"],
+        stdinFrom(JSON.stringify({ snapshotDirectory, pageId: "100", workingMarkdownPath, outputDirectory })),
+        stdout,
+        stderr,
+        { environment: {}, fetch },
+      );
+
+      expect(code).toBe(0);
+      expect(fetchCalls).toBe(0);
+      expect(stderr.value).toBe("");
+      expect(JSON.parse(stdout.value)).toMatchObject({ success: true, result: { action: "no-op", outputDirectory } });
+      expect(await readFile(join(outputDirectory, "update-plan.json"), "utf8")).toContain("markdown-update-plan/v1");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("rejects invalid API and workflow input without invoking fetch", async () => {
@@ -209,6 +301,28 @@ describe("CLI", () => {
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
+  });
+
+  it("dry-runs the offline Markdown workflow without configuration or fetch", async () => {
+    let fetchCalls = 0;
+    const stdout = new StringWritable();
+    const stderr = new StringWritable();
+    const code = await main(
+      ["node", "miku-confluence", "call", "snapshot.export-markdown", "--dry-run"],
+      stdinFrom('{"inputDirectory":"workplace/snapshot","outputDirectory":"workplace/markdown"}'),
+      stdout,
+      stderr,
+      { environment: {}, fetch: async () => { fetchCalls += 1; return new Response("{}", { status: 200 }); } },
+    );
+
+    expect(code).toBe(0);
+    expect(stderr.value).toBe("");
+    expect(fetchCalls).toBe(0);
+    expect(JSON.parse(stdout.value)).toMatchObject({
+      success: true,
+      dryRun: true,
+      plan: { inputDirectory: "workplace/snapshot", outputDirectory: "workplace/markdown" },
+    });
   });
 
   it("rejects duplicate call options without reading input or invoking fetch", async () => {

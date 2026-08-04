@@ -32,4 +32,34 @@ export const workflowDefinitions = [
       },
     },
   },
+  {
+    name: "page.prepare-markdown-update",
+    description: "Prepare an offline, immutable Markdown-to-Storage XML update plan from one complete snapshot page without contacting Confluence.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["snapshotDirectory", "pageId", "workingMarkdownPath", "outputDirectory"],
+      properties: {
+        snapshotDirectory: { type: "string", minLength: 1 },
+        pageId: { type: "string", pattern: "^[0-9]+$" },
+        workingMarkdownPath: { type: "string", minLength: 1 },
+        outputDirectory: { type: "string", minLength: 1 },
+        expectedBaseStorageSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+        expectedWorkingMarkdownSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+      },
+    },
+  },
+  {
+    name: "snapshot.export-markdown",
+    description: "Convert one finalized Confluence API v2 snapshot into an offline, page-ID-based Markdown view.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["inputDirectory", "outputDirectory"],
+      properties: {
+        inputDirectory: { type: "string", minLength: 1 },
+        outputDirectory: { type: "string", minLength: 1 },
+      },
+    },
+  },
 ] as const satisfies readonly WorkflowDefinition[];

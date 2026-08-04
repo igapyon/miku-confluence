@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "miku-confluence.markdown-equivalence/v1",
+  "profileVersion": "miku-confluence.markdown-storage-profile/v1",
+  "pageId": "200",
+  "comparisons": [
+    {
+      "purpose": "base-change",
+      "left": {
+        "role": "initial",
+        "artifactSha256": "5a6112b330c187510d12ae0bc2388004449d040a579d45f9058b2629962a917a",
+        "normalizedSha256": "c0a83739a08086da10a2662b1217039858039465acc27ec39e935f2e128cebc3"
+      },
+      "right": {
+        "role": "working",
+        "artifactSha256": "e731fe8f4c78abad400744b6787438bb57cf8066df98fca7af6ae89b12397c4a",
+        "normalizedSha256": "c0a83739a08086da10a2662b1217039858039465acc27ec39e935f2e128cebc3"
+      },
+      "classification": "structurally-equivalent",
+      "structurallyEquivalent": true,
+      "materialDifference": false,
+      "normalizationNotes": ["blank-lines", "soft-line-wrap"],
+      "differences": []
+    },
+    {
+      "purpose": "candidate-round-trip",
+      "left": {
+        "role": "working",
+        "artifactSha256": "e731fe8f4c78abad400744b6787438bb57cf8066df98fca7af6ae89b12397c4a",
+        "normalizedSha256": "c0a83739a08086da10a2662b1217039858039465acc27ec39e935f2e128cebc3"
+      },
+      "right": {
+        "role": "preview",
+        "artifactSha256": "5a6112b330c187510d12ae0bc2388004449d040a579d45f9058b2629962a917a",
+        "normalizedSha256": "c0a83739a08086da10a2662b1217039858039465acc27ec39e935f2e128cebc3"
+      },
+      "classification": "structurally-equivalent",
+      "structurallyEquivalent": true,
+      "materialDifference": false,
+      "normalizationNotes": ["blank-lines", "soft-line-wrap"],
+      "differences": []
+    }
+  ]
+}
