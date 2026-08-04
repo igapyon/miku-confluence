@@ -1,13 +1,14 @@
-import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
-import { planSnapshotOutput, type SnapshotWriterPlan } from "./snapshot-writer.js";
+import { lstat, readFile, readdir } from "node:fs/promises";
+import { resolve } from "node:path";
+import { AtomicArtifactWriter, type ArtifactReference } from "./atomic-artifact-writer.js";
+import { planSnapshotOutput } from "./snapshot-writer.js";
 import { stringifyJson } from "../../core/json.js";
 import { canonicalJson, sha256 } from "../../core/markdown/markdown-storage-profile.js";
 import type { Diagnostic, SnapshotImportPrepareResult, WorkflowExecutionEnvelope } from "../../core/types.js";
 import { confluenceV2OpenApiSource } from "../../generated/confluence-v2-operations.js";
 import { prepareOperationName, snapshotImportFailure, type PrepareSnapshotImportInput } from "../../core/workflows/snapshot-import.js";
 
-interface Artifact { readonly path: string; readonly sha256: string; }
+type Artifact = ArtifactReference;
 interface SourcePage { readonly api: string; readonly id: string; readonly parentSourcePageId?: string; readonly sequence: number; readonly storage: string; readonly title: string; }
 
 export async function prepareSnapshotImport(input: PrepareSnapshotImportInput): Promise<WorkflowExecutionEnvelope> {
@@ -15,9 +16,9 @@ export async function prepareSnapshotImport(input: PrepareSnapshotImportInput): 
   if (source.ok === false) return snapshotImportFailure(prepareOperationName, [source.diagnostic]);
   const output = await planSnapshotOutput(input.outputDirectory, prepareOperationName);
   if (output.ok === false) return snapshotImportFailure(prepareOperationName, [output.diagnostic]);
-  let writer: ImportPlanWriter | undefined;
+  let writer: AtomicArtifactWriter | undefined;
   try {
-    writer = await ImportPlanWriter.create(output.value);
+    writer = await AtomicArtifactWriter.create(output.value);
     const artifacts = await writeSourceArtifacts(writer, source.value);
     const plan = {
       schemaVersion: "miku-confluence.snapshot-import-plan/v1",
@@ -29,7 +30,7 @@ export async function prepareSnapshotImport(input: PrepareSnapshotImportInput): 
       safety: { requiredPermission: "CREATE", confirmation: "plan-digest", automaticRetry: false, automaticRollback: false },
     };
     const planDigest = sha256(canonicalJson(plan));
-    await writer.writePlan({ ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
+    await writer.writeJson("snapshot-import-plan.json", { ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
     await writer.finalize();
     const result: SnapshotImportPrepareResult = { action: "create", applyEligible: true, outputDirectory: input.outputDirectory, pageCount: source.value.pages.length, planDigest };
     return { schemaVersion: 1, operation: prepareOperationName, kind: "workflow", success: true, result, diagnostics: [] };
@@ -80,25 +81,16 @@ async function readSource(input: PrepareSnapshotImportInput): Promise<{ readonly
   return { ok: true, value: { exportManifest: exportText!, tree: treeText!, pages: resolved } };
 }
 
-async function writeSourceArtifacts(writer: ImportPlanWriter, source: { readonly exportManifest: string; readonly pages: readonly SourcePage[]; readonly tree: string }): Promise<{ readonly diagnostics: Artifact; readonly mapping: Artifact; readonly pages: Readonly<Record<string, { readonly api: Artifact; readonly storage: Artifact }>>; readonly sourceManifest: Artifact; readonly tree: Artifact }> {
+async function writeSourceArtifacts(writer: AtomicArtifactWriter, source: { readonly exportManifest: string; readonly pages: readonly SourcePage[]; readonly tree: string }): Promise<{ readonly diagnostics: Artifact; readonly mapping: Artifact; readonly pages: Readonly<Record<string, { readonly api: Artifact; readonly storage: Artifact }>>; readonly sourceManifest: Artifact; readonly tree: Artifact }> {
   const pages: Record<string, { api: Artifact; storage: Artifact }> = {};
-  for (const page of source.pages) pages[page.id] = { api: await writer.writeArtifact(`pages/${page.id}/source.api-v2.json`, page.api), storage: await writer.writeArtifact(`pages/${page.id}/source.storage.xml`, page.storage) };
+  for (const page of source.pages) pages[page.id] = { api: await writer.writeArtifact(`artifacts/pages/${page.id}/source.api-v2.json`, page.api), storage: await writer.writeArtifact(`artifacts/pages/${page.id}/source.storage.xml`, page.storage) };
   return {
-    sourceManifest: await writer.writeArtifact("source-manifest.json", source.exportManifest),
-    tree: await writer.writeArtifact("tree.json", source.tree),
-    mapping: await writer.writeArtifact("mapping.json", `${stringifyJson({ schemaVersion: "miku-confluence.snapshot-import-mapping/v1", pages: source.pages.map((page) => ({ sourcePageId: page.id, ...(page.parentSourcePageId === undefined ? {} : { parentSourcePageId: page.parentSourcePageId }), sequence: page.sequence, title: page.title, storageSha256: sha256(page.storage) })) })}\n`),
-    diagnostics: await writer.writeArtifact("diagnostics.json", `${stringifyJson({ schemaVersion: "miku-confluence.snapshot-import-diagnostics/v1", eligible: true, summary: { error: 0, warning: 0 }, items: [] })}\n`),
+    sourceManifest: await writer.writeArtifact("artifacts/source-manifest.json", source.exportManifest),
+    tree: await writer.writeArtifact("artifacts/tree.json", source.tree),
+    mapping: await writer.writeArtifact("artifacts/mapping.json", `${stringifyJson({ schemaVersion: "miku-confluence.snapshot-import-mapping/v1", pages: source.pages.map((page) => ({ sourcePageId: page.id, ...(page.parentSourcePageId === undefined ? {} : { parentSourcePageId: page.parentSourcePageId }), sequence: page.sequence, title: page.title, storageSha256: sha256(page.storage) })) })}\n`),
+    diagnostics: await writer.writeArtifact("artifacts/diagnostics.json", `${stringifyJson({ schemaVersion: "miku-confluence.snapshot-import-diagnostics/v1", eligible: true, summary: { error: 0, warning: 0 }, items: [] })}\n`),
     pages,
   };
-}
-
-class ImportPlanWriter {
-  private constructor(private readonly plan: SnapshotWriterPlan, private readonly stagingDirectory: string) {}
-  static async create(plan: SnapshotWriterPlan): Promise<ImportPlanWriter> { return new ImportPlanWriter(plan, await mkdtemp(resolve(dirname(plan.finalDirectory), `.${basename(plan.finalDirectory)}.miku-confluence-staging-`))); }
-  async writeArtifact(path: string, value: string): Promise<Artifact> { const target = resolve(this.stagingDirectory, "artifacts", path); await mkdir(dirname(target), { recursive: true }); await writeFile(target, value, "utf8"); return { path: `artifacts/${path}`, sha256: sha256(value) }; }
-  async writePlan(value: unknown): Promise<void> { await writeFile(resolve(this.stagingDirectory, "snapshot-import-plan.json"), `${stringifyJson(value)}\n`, "utf8"); }
-  async finalize(): Promise<void> { if (await safeLstat(this.plan.finalDirectory) !== undefined) throw new Error("final output exists"); await rename(this.stagingDirectory, this.plan.finalDirectory); }
-  async abort(): Promise<void> { await rm(this.stagingDirectory, { recursive: true, force: true }); }
 }
 
 async function hasAttachments(directory: string, pageIds: readonly string[]): Promise<boolean> { for (const id of pageIds) { const attachment = await lstatWithin(directory, `pages/${id}/attachments`); if (attachment?.isDirectory()) { const entries = await readdir(resolve(directory, "pages", id, "attachments")); if (entries.length > 0) return true; } } return false; }

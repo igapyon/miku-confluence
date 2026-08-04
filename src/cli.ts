@@ -8,10 +8,10 @@ import { initializeEnvTemplate } from "./adapters/filesystem/env-template.js";
 import { stringifyJson } from "./core/json.js";
 import { parsePermissionSet } from "./core/permissions.js";
 import type { CatalogEntry, Diagnostic, WorkflowExecutionEnvelope } from "./core/types.js";
-import { helpText } from "./help.js";
-import { describeOperation, listOperations, operationNotImplemented, runApiOperation, runApplyMarkdownCreateWorkflow, runApplyMarkdownUpdateWorkflow, runApplySnapshotImportWorkflow, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runInspectMarkdownPreservationWorkflow, runPrepareMarkdownCreateWorkflow, runPrepareMarkdownUpdateWorkflow, runPrepareSnapshotImportWorkflow } from "./product.js";
+import { callHelpText, configHelpText, helpText, operationsHelpText } from "./help.js";
+import { describeOperation, listOperationSummaries, listOperations, operationNotImplemented, runApiOperation, runApplyMarkdownCreateWorkflow, runApplyMarkdownUpdateWorkflow, runApplySnapshotImportWorkflow, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runInspectMarkdownPreservationWorkflow, runPrepareMarkdownCreateWorkflow, runPrepareMarkdownUpdateWorkflow, runPrepareSnapshotImportWorkflow } from "./product.js";
 
-const packageVersion = "0.3.2";
+const packageVersion = "0.4.0";
 
 type Readable = NodeJS.ReadableStream;
 type Writable = Pick<NodeJS.WriteStream, "write">;
@@ -49,6 +49,7 @@ function writeJson(stdout: Writable, value: unknown): void {
 function usageError(stderr: Writable, message: string): number {
   stderr.write(`${message}\n`);
   stderr.write("usage: miku-confluence [--version|--help|-h|config init|operations list|operations describe <operation>|call <operation>]\n");
+  stderr.write("run miku-confluence --help for command discovery.\n");
   return 2;
 }
 
@@ -62,32 +63,67 @@ export async function main(
   const args = argv.slice(2);
 
   if (args.length === 1 && args[0] === "--version") {
-    stdout.write(`miku-confluence ${packageVersion}\n`);
+    stdout.write(`${packageVersion}\n`);
     return 0;
   }
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) {
     stdout.write(helpText());
     return 0;
   }
+  if (args[0] === "config") {
+    if (args.length === 2 && isHelp(args[1])) {
+      stdout.write(configHelpText());
+      return 0;
+    }
+    if (args.length === 3 && args[1] === "init" && isHelp(args[2])) {
+      stdout.write(configHelpText());
+      return 0;
+    }
+  }
   if (args.length === 2 && args[0] === "config" && args[1] === "init") {
     const result = await initializeEnvTemplate(dependencies.workingDirectory ?? process.cwd());
     writeJson(stdout, result);
     return result.success ? 0 : 1;
   }
-  if (args.length === 2 && args[0] === "operations" && args[1] === "list") {
-    writeJson(stdout, listOperations());
-    return 0;
-  }
-  if (args.length === 3 && args[0] === "operations" && args[1] === "describe") {
-    const operation = describeOperation(args[2] ?? "");
-    if (operation === undefined) return usageError(stderr, `unknown operation: ${args[2] ?? ""}`);
-    writeJson(stdout, operation);
-    return 0;
-  }
-  if (args.length >= 2 && args[0] === "call") {
+  if (args[0] === "operations") return runOperations(args.slice(1), stdout, stderr);
+  if (args[0] === "call") {
+    if ((args.length === 2 && isHelp(args[1])) || (args.length === 3 && isHelp(args[2]))) {
+      stdout.write(callHelpText());
+      return 0;
+    }
     return runCall(args.slice(1), stdin, stdout, stderr, dependencies);
   }
   return usageError(stderr, "invalid command");
+}
+
+function runOperations(args: readonly string[], stdout: Writable, stderr: Writable): number {
+  if (args.length === 1 && isHelp(args[0])) {
+    stdout.write(operationsHelpText());
+    return 0;
+  }
+  if (args.length === 2 && (args[0] === "list" || args[0] === "describe") && isHelp(args[1])) {
+    stdout.write(operationsHelpText());
+    return 0;
+  }
+  if (args.length === 1 && args[0] === "list") {
+    writeJson(stdout, listOperations());
+    return 0;
+  }
+  if (args.length === 2 && args[0] === "list" && args[1] === "--summary") {
+    writeJson(stdout, listOperationSummaries());
+    return 0;
+  }
+  if (args.length === 2 && args[0] === "describe") {
+    const operation = describeOperation(args[1] ?? "");
+    if (operation === undefined) return usageError(stderr, `unknown operation: ${args[1] ?? ""}`);
+    writeJson(stdout, operation);
+    return 0;
+  }
+  return usageError(stderr, "invalid operations command");
+}
+
+function isHelp(value: string | undefined): boolean {
+  return value === "--help" || value === "-h";
 }
 
 async function runCall(

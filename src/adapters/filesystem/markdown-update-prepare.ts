@@ -1,6 +1,7 @@
-import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
-import { planSnapshotOutput, type SnapshotWriterPlan } from "./snapshot-writer.js";
+import { lstat, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { AtomicArtifactWriter, type ArtifactReference } from "./atomic-artifact-writer.js";
+import { planSnapshotOutput } from "./snapshot-writer.js";
 import { convertStorageToMarkdown } from "../../core/markdown/storage-to-markdown.js";
 import {
   canonicalJson,
@@ -41,10 +42,7 @@ interface UpdateDiagnosticArtifact {
 
 type ArtifactName = "baseStorage" | "initialMarkdown" | "workingMarkdown" | "candidateStorage" | "previewMarkdown" | "equivalence" | "diff" | "diagnostics";
 
-interface Artifact {
-  readonly path: string;
-  readonly sha256: string;
-}
+type Artifact = ArtifactReference;
 
 interface CompleteArtifacts {
   readonly baseStorage: Artifact;
@@ -86,9 +84,9 @@ export async function prepareMarkdownUpdateFromSnapshot(input: PrepareMarkdownUp
   const outputPlan = await planSnapshotOutput(input.outputDirectory, operationName);
   if (outputPlan.ok === false) return prepareMarkdownUpdateFailure([outputPlan.diagnostic]);
 
-  let writer: MarkdownUpdateWriter | undefined;
+  let writer: AtomicArtifactWriter | undefined;
   try {
-    writer = await MarkdownUpdateWriter.create(outputPlan.value);
+    writer = await AtomicArtifactWriter.create(outputPlan.value);
     const base = parseStorageToNormalized(source.value.baseStorage, source.value.title);
     const initialMarkdown = base.ok
       ? renderMarkdown(base.value)
@@ -243,7 +241,7 @@ async function readPrepareSource(input: PrepareMarkdownUpdateInput): Promise<{ r
 }
 
 async function writeBlockedPlan(
-  writer: MarkdownUpdateWriter,
+  writer: AtomicArtifactWriter,
   source: PrepareSource,
   initialMarkdown: string,
   problem: ProfileProblem,
@@ -251,10 +249,10 @@ async function writeBlockedPlan(
   const diagnostic = profileDiagnostic(problem, problem.code === "TITLE_CHANGE_NOT_SUPPORTED" ? "working-markdown" : "base-storage");
   const diagnostics = diagnosticsDocument(source.pageId, false, [diagnostic]);
   const artifacts = {
-    baseStorage: await writer.writeArtifact("baseStorage", source.baseStorage),
-    initialMarkdown: await writer.writeArtifact("initialMarkdown", initialMarkdown),
-    workingMarkdown: await writer.writeArtifact("workingMarkdown", source.workingMarkdown),
-    diagnostics: await writer.writeArtifact("diagnostics", `${stringifyJson(diagnostics)}\n`),
+    baseStorage: await writer.writeArtifact(artifactPath("baseStorage"), source.baseStorage),
+    initialMarkdown: await writer.writeArtifact(artifactPath("initialMarkdown"), initialMarkdown),
+    workingMarkdown: await writer.writeArtifact(artifactPath("workingMarkdown"), source.workingMarkdown),
+    diagnostics: await writer.writeArtifact(artifactPath("diagnostics"), `${stringifyJson(diagnostics)}\n`),
   } satisfies BlockedArtifacts;
   const plan = planDocument(source, artifacts, {
     generation: "blocked",
@@ -265,12 +263,12 @@ async function writeBlockedPlan(
     blockerCount: 1,
   });
   const planDigest = sha256(canonicalJson(plan));
-  await writer.writePlan({ ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
+  await writer.writeJson("update-plan.json", { ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
   return { ...artifacts, planDigest };
 }
 
 async function writeCompletePlan(
-  writer: MarkdownUpdateWriter,
+  writer: AtomicArtifactWriter,
   source: PrepareSource,
   input: {
     readonly assessment: { readonly generation: "complete"; readonly baseChange: "no-op" | "material-change"; readonly roundTrip: "byte-identical" | "structurally-equivalent" | "material-difference"; readonly applyAction: "blocked" | "no-op" | "update"; readonly applyEligible: boolean; readonly blockerCount: number };
@@ -283,18 +281,18 @@ async function writeCompletePlan(
   },
 ): Promise<CompleteArtifacts & { readonly planDigest: string }> {
   const artifacts = {
-    baseStorage: await writer.writeArtifact("baseStorage", source.baseStorage),
-    initialMarkdown: await writer.writeArtifact("initialMarkdown", input.initialMarkdown),
-    workingMarkdown: await writer.writeArtifact("workingMarkdown", source.workingMarkdown),
-    candidateStorage: await writer.writeArtifact("candidateStorage", input.candidateStorage),
-    previewMarkdown: await writer.writeArtifact("previewMarkdown", input.previewMarkdown),
-    equivalence: await writer.writeArtifact("equivalence", `${stringifyJson(input.equivalence)}\n`),
-    diff: await writer.writeArtifact("diff", input.diff),
-    diagnostics: await writer.writeArtifact("diagnostics", `${stringifyJson(input.diagnostics)}\n`),
+    baseStorage: await writer.writeArtifact(artifactPath("baseStorage"), source.baseStorage),
+    initialMarkdown: await writer.writeArtifact(artifactPath("initialMarkdown"), input.initialMarkdown),
+    workingMarkdown: await writer.writeArtifact(artifactPath("workingMarkdown"), source.workingMarkdown),
+    candidateStorage: await writer.writeArtifact(artifactPath("candidateStorage"), input.candidateStorage),
+    previewMarkdown: await writer.writeArtifact(artifactPath("previewMarkdown"), input.previewMarkdown),
+    equivalence: await writer.writeArtifact(artifactPath("equivalence"), `${stringifyJson(input.equivalence)}\n`),
+    diff: await writer.writeArtifact(artifactPath("diff"), input.diff),
+    diagnostics: await writer.writeArtifact(artifactPath("diagnostics"), `${stringifyJson(input.diagnostics)}\n`),
   } satisfies CompleteArtifacts;
   const plan = planDocument(source, artifacts, input.assessment);
   const planDigest = sha256(canonicalJson(plan));
-  await writer.writePlan({ ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
+  await writer.writeJson("update-plan.json", { ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
   return { ...artifacts, planDigest };
 }
 
@@ -445,39 +443,6 @@ function unifiedDiff(initial: string, working: string): string {
   const removed = left.slice(prefix, left.length - suffix).map((line) => `-${line}`);
   const added = right.slice(prefix, right.length - suffix).map((line) => `+${line}`);
   return ["--- artifacts/initial.md", "+++ artifacts/working.md", `@@ -${prefix + 1} +${prefix + 1} @@`, ...removed, ...added, ""].join("\n");
-}
-
-class MarkdownUpdateWriter {
-  private constructor(
-    private readonly plan: SnapshotWriterPlan,
-    private readonly stagingDirectory: string,
-  ) {}
-
-  static async create(plan: SnapshotWriterPlan): Promise<MarkdownUpdateWriter> {
-    const stagingDirectory = await mkdtemp(resolve(dirname(plan.finalDirectory), `.${basename(plan.finalDirectory)}.miku-confluence-staging-`));
-    return new MarkdownUpdateWriter(plan, stagingDirectory);
-  }
-
-  async writeArtifact(name: ArtifactName, value: string): Promise<Artifact> {
-    const path = artifactPath(name);
-    const target = resolve(this.stagingDirectory, path);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, value, "utf8");
-    return { path, sha256: sha256(value) };
-  }
-
-  async writePlan(value: unknown): Promise<void> {
-    await writeFile(resolve(this.stagingDirectory, "update-plan.json"), `${stringifyJson(value)}\n`, "utf8");
-  }
-
-  async finalize(): Promise<void> {
-    if (await safeLstat(this.plan.finalDirectory) !== undefined) throw new Error("final output exists");
-    await rename(this.stagingDirectory, this.plan.finalDirectory);
-  }
-
-  async abort(): Promise<void> {
-    await rm(this.stagingDirectory, { recursive: true, force: true });
-  }
 }
 
 function artifactPath(name: ArtifactName): string {

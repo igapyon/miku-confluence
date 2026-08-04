@@ -32,6 +32,36 @@ export function listOperations(): { readonly operations: readonly CatalogEntry[]
   return { schemaVersion: 1, operations: listCatalogEntries() };
 }
 
+export interface OperationSummary {
+  readonly coverage: CatalogEntry["coverage"];
+  readonly description: string;
+  readonly executable: boolean;
+  readonly kind: CatalogEntry["kind"];
+  readonly mutationClass: CatalogEntry["mutationClass"];
+  readonly name: string;
+  readonly requiredPermission: Permission;
+  readonly requiresConfirmation: boolean;
+  readonly supportsDryRun: boolean;
+}
+
+export function listOperationSummaries(): { readonly operations: readonly OperationSummary[]; readonly schemaVersion: 1; readonly view: "summary" } {
+  return {
+    schemaVersion: 1,
+    view: "summary",
+    operations: listCatalogEntries().map((entry) => ({
+      name: entry.name,
+      kind: entry.kind,
+      description: entry.description,
+      coverage: entry.coverage,
+      executable: entry.executable,
+      mutationClass: entry.mutationClass,
+      requiredPermission: entry.requiredPermission,
+      supportsDryRun: entry.supportsDryRun,
+      requiresConfirmation: entry.requiresConfirmation,
+    })),
+  };
+}
+
 export function describeOperation(name: string): CatalogEntry | undefined {
   return describeCatalogEntry(name);
 }
