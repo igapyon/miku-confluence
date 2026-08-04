@@ -1,5 +1,5 @@
-import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
+import { lstat, readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { DOMParser, Node, XMLSerializer, type Element } from "@xmldom/xmldom";
 import { stringifyJson } from "../../core/json.js";
 import { canonicalBlockStyle, canonicalInlineStyle, parseBlockPresentation, parseConservativeStyle, parseInlinePresentation, type TypedBlockPresentation, type TypedInlinePresentation } from "../../core/markdown/block-presentation.js";
@@ -29,7 +29,8 @@ import {
 } from "../../core/markdown/preservation.js";
 import type { Diagnostic, MarkdownUpdatePrepareResult, WorkflowExecutionEnvelope } from "../../core/types.js";
 import { operationName, prepareMarkdownUpdateFailure, type PrepareMarkdownUpdateInput } from "../../core/workflows/prepare-markdown-update.js";
-import { planSnapshotOutput, type SnapshotWriterPlan } from "./snapshot-writer.js";
+import { AtomicArtifactWriter, type ArtifactReference } from "./atomic-artifact-writer.js";
+import { planSnapshotOutput } from "./snapshot-writer.js";
 
 const preservingPlanSchemaVersion = "miku-confluence.markdown-preserving-update-plan/v1";
 const candidatePreservationSchemaVersion = "miku-confluence.markdown-candidate-preservation/v1";
@@ -48,10 +49,7 @@ interface PreservingSource {
   readonly working: PreservationDocument;
 }
 
-interface Artifact {
-  readonly path: string;
-  readonly sha256: string;
-}
+type Artifact = ArtifactReference;
 
 type ArtifactName = "baseStorage" | "workingMarkdown" | "candidateStorage" | "previewMarkdown" | "blockMapping" | "preservationLedger" | "candidatePreservation" | "diagnostics";
 
@@ -104,9 +102,9 @@ export async function preparePreservingMarkdownUpdateFromSnapshot(input: Prepare
   const outputPlan = await planSnapshotOutput(input.outputDirectory, operationName);
   if (outputPlan.ok === false) return prepareMarkdownUpdateFailure([outputPlan.diagnostic]);
 
-  let writer: PreservingUpdateWriter | undefined;
+  let writer: AtomicArtifactWriter | undefined;
   try {
-    writer = await PreservingUpdateWriter.create(outputPlan.value);
+    writer = await AtomicArtifactWriter.create(outputPlan.value);
     const mapped = mapPreservationBlocks(source.value.sidecar.blocks, source.value.working.blocks);
     const mappingByKey = new Map(mapped.mappings.map((mapping) => [mapping.blockKey, mapping]));
     const diagnostics: Diagnostic[] = [];
@@ -372,7 +370,7 @@ export async function preparePreservingMarkdownUpdateFromSnapshot(input: Prepare
 
 async function writePreservingOutcome(input: {
   readonly source: PreservingSource;
-  readonly writer: PreservingUpdateWriter;
+  readonly writer: AtomicArtifactWriter;
   readonly mapped: ReturnType<typeof mapPreservationBlocks>;
   readonly ledger: readonly LedgerItem[];
   readonly diagnostics: readonly Diagnostic[];
@@ -385,15 +383,15 @@ async function writePreservingOutcome(input: {
   readonly roundTrip?: ReturnType<typeof compareNormalized>;
 }): Promise<WorkflowExecutionEnvelope> {
   const artifacts: Record<string, Artifact> = {
-    baseStorage: await input.writer.writeArtifact("baseStorage", input.source.baseStorage),
-    workingMarkdown: await input.writer.writeArtifact("workingMarkdown", input.source.workingMarkdown),
-    blockMapping: await input.writer.writeArtifact("blockMapping", `${stringifyJson({ schemaVersion: "miku-confluence.markdown-block-mapping/v1", profileVersion: preservationProfileVersion, pageId: input.source.pageId, mappings: input.mapped.mappings, newWorkingMarkdownPaths: input.mapped.newWorkingMarkdownPaths })}\n`),
-    preservationLedger: await input.writer.writeArtifact("preservationLedger", `${stringifyJson({ schemaVersion: "miku-confluence.markdown-preservation-ledger/v2", profileVersion: preservationProfileVersion, pageId: input.source.pageId, items: input.ledger })}\n`),
+    baseStorage: await input.writer.writeArtifact(artifactPath("baseStorage"), input.source.baseStorage),
+    workingMarkdown: await input.writer.writeArtifact(artifactPath("workingMarkdown"), input.source.workingMarkdown),
+    blockMapping: await input.writer.writeArtifact(artifactPath("blockMapping"), `${stringifyJson({ schemaVersion: "miku-confluence.markdown-block-mapping/v1", profileVersion: preservationProfileVersion, pageId: input.source.pageId, mappings: input.mapped.mappings, newWorkingMarkdownPaths: input.mapped.newWorkingMarkdownPaths })}\n`),
+    preservationLedger: await input.writer.writeArtifact(artifactPath("preservationLedger"), `${stringifyJson({ schemaVersion: "miku-confluence.markdown-preservation-ledger/v2", profileVersion: preservationProfileVersion, pageId: input.source.pageId, items: input.ledger })}\n`),
   };
-  if (input.candidateStorage !== undefined) artifacts.candidateStorage = await input.writer.writeArtifact("candidateStorage", input.candidateStorage);
-  if (input.previewMarkdown !== undefined) artifacts.previewMarkdown = await input.writer.writeArtifact("previewMarkdown", input.previewMarkdown);
-  artifacts.candidatePreservation = await input.writer.writeArtifact("candidatePreservation", `${stringifyJson({ schemaVersion: candidatePreservationSchemaVersion, profileVersion: preservationProfileVersion, pageId: input.source.pageId, sourceSidecarSha256: input.source.sidecarSha256, candidateStorageSha256: input.candidateStorage === undefined ? undefined : sha256(input.candidateStorage), items: input.ledger })}\n`);
-  artifacts.diagnostics = await input.writer.writeArtifact("diagnostics", `${stringifyJson(diagnosticsDocument(input.source.pageId, input.diagnostics, input.blockerCount))}\n`);
+  if (input.candidateStorage !== undefined) artifacts.candidateStorage = await input.writer.writeArtifact(artifactPath("candidateStorage"), input.candidateStorage);
+  if (input.previewMarkdown !== undefined) artifacts.previewMarkdown = await input.writer.writeArtifact(artifactPath("previewMarkdown"), input.previewMarkdown);
+  artifacts.candidatePreservation = await input.writer.writeArtifact(artifactPath("candidatePreservation"), `${stringifyJson({ schemaVersion: candidatePreservationSchemaVersion, profileVersion: preservationProfileVersion, pageId: input.source.pageId, sourceSidecarSha256: input.source.sidecarSha256, candidateStorageSha256: input.candidateStorage === undefined ? undefined : sha256(input.candidateStorage), items: input.ledger })}\n`);
+  artifacts.diagnostics = await input.writer.writeArtifact(artifactPath("diagnostics"), `${stringifyJson(diagnosticsDocument(input.source.pageId, input.diagnostics, input.blockerCount))}\n`);
   const plan = {
     schemaVersion: preservingPlanSchemaVersion,
     profileVersion: preservationProfileVersion,
@@ -416,7 +414,7 @@ async function writePreservingOutcome(input: {
     safety: { requiredPermission: "READ", applyAvailable: false, automaticRetry: false, automaticMerge: false },
   };
   const planDigest = sha256(canonicalJson(plan));
-  await input.writer.writePlan({ ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
+  await input.writer.writeJson("update-plan.json", { ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
   await input.writer.finalize();
   const result: MarkdownUpdatePrepareResult = { pageId: input.source.pageId, outputDirectory: input.outputDirectory, action: input.action, applyEligible: false, planDigest };
   return {
@@ -1026,24 +1024,6 @@ function escapeHeading(value: string): string { return value.replace(/([\\`*_#{}
 
 function diagnosticsDocument(pageId: string, diagnostics: readonly Diagnostic[], blockerCount: number): Record<string, unknown> {
   return { schemaVersion: "miku-confluence.markdown-preserving-update-diagnostics/v1", profileVersion: preservationProfileVersion, pageId, eligible: blockerCount === 0, summary: { info: diagnostics.filter((item) => item.severity === "info").length, warning: diagnostics.filter((item) => item.severity === "warning").length, error: diagnostics.filter((item) => item.severity === "error").length, blockers: blockerCount }, items: diagnostics };
-}
-
-class PreservingUpdateWriter {
-  private constructor(private readonly plan: SnapshotWriterPlan, private readonly stagingDirectory: string) {}
-  static async create(plan: SnapshotWriterPlan): Promise<PreservingUpdateWriter> {
-    const stagingDirectory = await mkdtemp(resolve(dirname(plan.finalDirectory), `.${basename(plan.finalDirectory)}.miku-confluence-staging-`));
-    return new PreservingUpdateWriter(plan, stagingDirectory);
-  }
-  async writeArtifact(name: ArtifactName, value: string): Promise<Artifact> {
-    const path = artifactPath(name);
-    const target = resolve(this.stagingDirectory, path);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, value, "utf8");
-    return { path, sha256: sha256(value) };
-  }
-  async writePlan(value: unknown): Promise<void> { await writeFile(resolve(this.stagingDirectory, "update-plan.json"), `${stringifyJson(value)}\n`, "utf8"); }
-  async finalize(): Promise<void> { if (await safeLstat(this.plan.finalDirectory) !== undefined) throw new Error("final output exists"); await rename(this.stagingDirectory, this.plan.finalDirectory); }
-  async abort(): Promise<void> { await rm(this.stagingDirectory, { recursive: true, force: true }); }
 }
 
 function artifactPath(name: ArtifactName): string {

@@ -56,6 +56,8 @@ Update this section while working. Do not rewrite unrelated TODO items.
 - [x] Phase 22.2e-2a: table `ac:local-id`のappend-only local probe candidateとaccepted Storage分類器を実装し、byte-identical、ID再生成/除去、移動/重複、未許可normalizationをfake dataで検証する
 - [x] Phase 22.2e-2b: 利用者が明示承認したscratch page `786445`でtable `ac:local-id`を一件characterizeし、version 3→4のindependent re-readでbyte-identical保持を確認した。temporary probeのliteral separatorを除去後、version 6のroot-only exportとpreserving no-op prepareも成功した
 - [x] Phase 22.2e-2c: task-list container ID、task ID/UUID、順序、完了状態を対象に、append-only local probe candidateとaccepted Storage分類器を実装し、fake dataで保持・再生成・削除・順序変更・状態変更・移動/重複を検証する
+- [x] 2026-08-05保守: update/create/preserving/snapshot-import plan生成のatomic artifact writerを共通化し、path境界・digest・JSON・finalize/abort/競合を回帰検証した。shared CI/Release upliftはproduct-owner方針未承認のためdeferred。`npm test`（161 tests）、build、CLI/bundle/runtime smoke、package checkが成功した
+- [x] 2026-08-05 AI agent向けCLI発見性: root/subcommandの`--help`、`operations list --summary`、`operations list`→`operations describe`→`call --dry-run`→明示承認済みwriteの導線を実装した。stdin JSON・権限・stream/exit code・`--version`契約を明示し、CLI/bundleの回帰テストで固定した。`npm test`（163 tests）、build、CLI/bundle/runtime smoke、package checkが成功した
 - [ ] 必要に応じ、task list、別macro class、serializer normalizationを、それぞれ別途明示承認したscratch-page probeでcharacterizeする
 
 ### Blockers

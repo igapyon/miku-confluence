@@ -1,6 +1,7 @@
-import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
-import { planSnapshotOutput, type SnapshotWriterPlan } from "./snapshot-writer.js";
+import { lstat, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { AtomicArtifactWriter, type ArtifactReference } from "./atomic-artifact-writer.js";
+import { planSnapshotOutput } from "./snapshot-writer.js";
 import { stringifyJson } from "../../core/json.js";
 import {
   canonicalJson,
@@ -19,10 +20,7 @@ import type { Diagnostic, MarkdownCreatePrepareResult, WorkflowExecutionEnvelope
 import { confluenceV2OpenApiSource } from "../../generated/confluence-v2-operations.js";
 import { operationName, prepareMarkdownCreateFailure, type PrepareMarkdownCreateInput } from "../../core/workflows/prepare-markdown-create.js";
 
-interface Artifact {
-  readonly path: string;
-  readonly sha256: string;
-}
+type Artifact = ArtifactReference;
 
 interface CreateSource {
   readonly parentPageId: string;
@@ -39,9 +37,9 @@ export async function prepareMarkdownCreate(input: PrepareMarkdownCreateInput): 
   const outputPlan = await planSnapshotOutput(input.outputDirectory, operationName);
   if (outputPlan.ok === false) return prepareMarkdownCreateFailure([outputPlan.diagnostic]);
   const source: CreateSource = { spaceId: input.spaceId, parentPageId: input.parentPageId, title: input.title, workingMarkdown: working.value };
-  let writer: MarkdownCreatePlanWriter | undefined;
+  let writer: AtomicArtifactWriter | undefined;
   try {
-    writer = await MarkdownCreatePlanWriter.create(outputPlan.value);
+    writer = await AtomicArtifactWriter.create(outputPlan.value);
     const normalizedWorking = parseWorkingMarkdown(source.workingMarkdown, source.title);
     if (normalizedWorking.ok === false) {
       const prepared = await writeBlockedPlan(writer, source, normalizedWorking.problem);
@@ -74,10 +72,10 @@ export async function prepareMarkdownCreate(input: PrepareMarkdownCreateInput): 
     }
     const diagnostics = diagnosticsDocument(true, []);
     const artifacts = {
-      workingMarkdown: await writer.writeArtifact("workingMarkdown", source.workingMarkdown),
-      candidateStorage: await writer.writeArtifact("candidateStorage", candidateStorage),
-      previewMarkdown: await writer.writeArtifact("previewMarkdown", previewMarkdown),
-      equivalence: await writer.writeArtifact("equivalence", `${stringifyJson({
+      workingMarkdown: await writer.writeArtifact(artifactPath("workingMarkdown"), source.workingMarkdown),
+      candidateStorage: await writer.writeArtifact(artifactPath("candidateStorage"), candidateStorage),
+      previewMarkdown: await writer.writeArtifact(artifactPath("previewMarkdown"), previewMarkdown),
+      equivalence: await writer.writeArtifact(artifactPath("equivalence"), `${stringifyJson({
         schemaVersion: "miku-confluence.markdown-create-equivalence/v1",
         profileVersion: markdownStorageProfileVersion,
         target: { spaceId: source.spaceId, parentPageId: source.parentPageId, title: source.title },
@@ -85,11 +83,11 @@ export async function prepareMarkdownCreate(input: PrepareMarkdownCreateInput): 
         preview: { artifactSha256: previewDigest, normalizedSha256: normalizedDigest(normalizedPreview.value) },
         comparison,
       })}\n`),
-      diagnostics: await writer.writeArtifact("diagnostics", `${stringifyJson(diagnostics)}\n`),
+      diagnostics: await writer.writeArtifact(artifactPath("diagnostics"), `${stringifyJson(diagnostics)}\n`),
     };
     const plan = createPlanDocument(source, artifacts, { generation: "complete", applyAction: "create", applyEligible: true, blockerCount: 0 });
     const planDigest = sha256(canonicalJson(plan));
-    await writer.writePlan({ ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
+    await writer.writeJson("create-plan.json", { ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
     await writer.finalize();
     return successEnvelope(source, planDigest, input.outputDirectory);
   } catch {
@@ -108,15 +106,15 @@ async function readWorkingMarkdown(input: PrepareMarkdownCreateInput): Promise<{
   return { ok: true, value: markdown };
 }
 
-async function writeBlockedPlan(writer: MarkdownCreatePlanWriter, source: CreateSource, problem: ProfileProblem): Promise<{ readonly planDigest: string }> {
+async function writeBlockedPlan(writer: AtomicArtifactWriter, source: CreateSource, problem: ProfileProblem): Promise<{ readonly planDigest: string }> {
   const diagnostics = diagnosticsDocument(false, [{ severity: "error", code: problem.code, message: problem.message, blocking: true, ...(problem.nodePath === undefined ? {} : { nodePath: problem.nodePath }) }]);
   const artifacts = {
-    workingMarkdown: await writer.writeArtifact("workingMarkdown", source.workingMarkdown),
-    diagnostics: await writer.writeArtifact("diagnostics", `${stringifyJson(diagnostics)}\n`),
+    workingMarkdown: await writer.writeArtifact(artifactPath("workingMarkdown"), source.workingMarkdown),
+    diagnostics: await writer.writeArtifact(artifactPath("diagnostics"), `${stringifyJson(diagnostics)}\n`),
   };
   const plan = createPlanDocument(source, artifacts, { generation: "blocked", applyAction: "blocked", applyEligible: false, blockerCount: 1 });
   const planDigest = sha256(canonicalJson(plan));
-  await writer.writePlan({ ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
+  await writer.writeJson("create-plan.json", { ...plan, planDigest: { algorithm: "sha256", canonicalization: "RFC8785", value: planDigest } });
   return { planDigest };
 }
 
@@ -184,41 +182,6 @@ async function readRegularTextFile(path: string): Promise<string | undefined> {
     return await readFile(path, "utf8");
   } catch {
     return undefined;
-  }
-}
-
-class MarkdownCreatePlanWriter {
-  private constructor(private readonly plan: SnapshotWriterPlan, private readonly stagingDirectory: string) {}
-
-  static async create(plan: SnapshotWriterPlan): Promise<MarkdownCreatePlanWriter> {
-    const stagingDirectory = await mkdtemp(resolve(dirname(plan.finalDirectory), `.${basename(plan.finalDirectory)}.miku-confluence-staging-`));
-    return new MarkdownCreatePlanWriter(plan, stagingDirectory);
-  }
-
-  async writeArtifact(name: ArtifactName, value: string): Promise<Artifact> {
-    const path = artifactPath(name);
-    const target = resolve(this.stagingDirectory, path);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, value, "utf8");
-    return { path, sha256: sha256(value) };
-  }
-
-  async writePlan(value: unknown): Promise<void> {
-    await writeFile(resolve(this.stagingDirectory, "create-plan.json"), `${stringifyJson(value)}\n`, "utf8");
-  }
-
-  async finalize(): Promise<void> {
-    try {
-      await lstat(this.plan.finalDirectory);
-      throw new Error("final output exists");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
-    await rename(this.stagingDirectory, this.plan.finalDirectory);
-  }
-
-  async abort(): Promise<void> {
-    await rm(this.stagingDirectory, { recursive: true, force: true });
   }
 }
 

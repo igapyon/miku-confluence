@@ -63,6 +63,8 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 - OpenAPIのcheckが生成時刻だけで常に差分になる問題を修正し、committed provenance timestampを保持して仕様内容だけを比較するようにした
 - AI agent状態管理用の `GOAL.md`、`TODO.md`、`DECISIONS.md`、`HANDOFF.md` を初期化した
 - `README.md` は状態管理開始前から未追跡だったため、内容を維持したままAI Agent Notesだけを追加した
+- 2026-08-05の保守で、4つのplan生成経路に重複していたatomic staging writerを`AtomicArtifactWriter`へ共通化した。公開artifact path・digest・JSON契約は維持し、専用回帰テストを追加した。`npm test`（161 tests）、build、CLI/bundle/runtime smoke、package checkが成功した
+- 2026-08-05のAI agent向けCLI改善で、root/config/operations/callのsubcommand help、compactな`operations list --summary`、dry-runから明示承認済みwriteへの導線を追加した。`--version`はsemantic versionだけを出力する。`npm test`（163 tests）、build、CLI/bundle/runtime smoke、package checkが成功した
 
 ## Next Action
 

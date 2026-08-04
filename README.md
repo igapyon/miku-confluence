@@ -41,8 +41,14 @@ confirmationを備えたAPI v2忠実操作 `api.v2.updatePage`、およびimmuta
 npm install
 npm run build
 node bundle/miku-confluence.mjs operations list
+node bundle/miku-confluence.mjs operations list --summary
 node bundle/miku-confluence.mjs operations describe api.v2.getPageById
 ```
+
+AI agentは、まず`operations list --summary`で操作候補を取得し、
+`operations describe <operation>`で入力JSON Schemaと安全条件を確認してから、
+`call <operation> --dry-run`で検証します。CREATE/UPDATE/DELETEの実行は、利用者の
+明示承認を得た後に必要な`--allow`と`--confirm-destructive`を指定します。
 
 metadataコマンドと `--dry-run` はcredential、Confluence接続、filesystemへの
 書込みを必要としません。初期20 API v2 read-only operation、`page.export-subtree`、

@@ -14,8 +14,10 @@ and Web UI integrations are outside this contract.
 miku-confluence --version
 miku-confluence --help
 miku-confluence -h
-miku-confluence config init
-miku-confluence operations list
+miku-confluence config [--help|-h]
+miku-confluence config init [--help|-h]
+miku-confluence operations [--help|-h]
+miku-confluence operations list [--summary]
 miku-confluence operations describe <operation>
 miku-confluence call <operation> [--input <file|->]
     [--allow <permissions>] [--dry-run]
@@ -27,7 +29,7 @@ miku-confluence call <operation> [--input <file|->]
 Writes one plain-text line to stdout.
 
 ```text
-miku-confluence <semantic-version>
+<semantic-version>
 ```
 
 It performs no configuration read and no network access.
@@ -36,6 +38,15 @@ It performs no configuration read and no network access.
 
 Writes plain-text usage to stdout. It performs no configuration read and no
 network access.
+
+The root help includes an AI-agent-safe discovery sequence: list the compact
+operation catalog, describe the selected operation, dry-run it, then obtain
+explicit human approval before a real create, update, or delete operation.
+
+`config --help`, `config init --help`, `operations --help`,
+`operations list --help`, `operations describe --help`, `call --help`, and
+`call <operation> --help` provide the relevant local command guidance with no
+configuration read or network access.
 
 ### `config init`
 
@@ -72,6 +83,13 @@ Each entry contains at least:
   experimental state
 
 It performs no configuration read and no network access.
+
+`operations list --summary` returns the same operations in the same order with
+`view: "summary"`, but omits input schemas, API source parameters, response
+metadata, and exclusion details. Each summary retains the name, kind,
+description, coverage, executability, mutation class, required permission,
+dry-run support, and confirmation requirement. It is intended for compact
+agent discovery; use `operations describe <operation>` before forming input.
 
 ### `operations describe <operation>`
 

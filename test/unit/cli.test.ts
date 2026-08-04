@@ -31,7 +31,7 @@ describe("CLI", () => {
     const versionErr = new StringWritable();
     const versionCode = await main(["node", "miku-confluence", "--version"], stdinFrom(""), versionOut, versionErr);
     expect(versionCode).toBe(0);
-    expect(versionOut.value).toBe("miku-confluence 0.3.2\n");
+    expect(versionOut.value).toBe("0.4.0\n");
     expect(versionErr.value).toBe("");
 
     const helpOut = new StringWritable();
@@ -39,7 +39,30 @@ describe("CLI", () => {
     const helpCode = await main(["node", "miku-confluence", "--help"], stdinFrom(""), helpOut, helpErr);
     expect(helpCode).toBe(0);
     expect(helpOut.value).toContain("operations describe <operation>");
+    expect(helpOut.value).toContain("AI agent quick start:");
+    expect(helpOut.value).toContain("--version prints only the semantic version");
     expect(helpErr.value).toBe("");
+  });
+
+  it("provides safe discovery help for each command level", async () => {
+    const cases: readonly { readonly args: readonly string[]; readonly expected: string }[] = [
+      { args: ["config", "--help"], expected: "values-empty .env template" },
+      { args: ["config", "init", "--help"], expected: "never reads, loads, or overwrites" },
+      { args: ["operations", "--help"], expected: "operations list --summary" },
+      { args: ["operations", "list", "--help"], expected: "compact discovery fields" },
+      { args: ["operations", "describe", "--help"], expected: "input JSON Schema" },
+      { args: ["call", "--help"], expected: "explicit human approval" },
+      { args: ["call", "api.v2.getPageById", "--help"], expected: "operations describe <operation>" },
+    ];
+
+    for (const entry of cases) {
+      const stdout = new StringWritable();
+      const stderr = new StringWritable();
+      const code = await main(["node", "miku-confluence", ...entry.args], stdinFrom(""), stdout, stderr);
+      expect(code).toBe(0);
+      expect(stdout.value).toContain(entry.expected);
+      expect(stderr.value).toBe("");
+    }
   });
 
   it("writes exactly one JSON catalog document", async () => {
@@ -55,6 +78,31 @@ describe("CLI", () => {
     expect(payload.operations.find((entry) => entry.name === "page.export-subtree")?.executable).toBe(true);
     expect(payload.operations.find((entry) => entry.name === "snapshot.export-markdown")?.executable).toBe(true);
     expect(stdout.value.endsWith("\n")).toBe(true);
+  });
+
+  it("writes a compact JSON catalog for agent discovery", async () => {
+    const stdout = new StringWritable();
+    const stderr = new StringWritable();
+    const code = await main(["node", "miku-confluence", "operations", "list", "--summary"], stdinFrom(""), stdout, stderr);
+
+    expect(code).toBe(0);
+    expect(stderr.value).toBe("");
+    const payload = JSON.parse(stdout.value) as {
+      readonly operations: readonly Record<string, unknown>[];
+      readonly schemaVersion: number;
+      readonly view: string;
+    };
+    expect(payload).toMatchObject({ schemaVersion: 1, view: "summary" });
+    const exportOperation = payload.operations.find((entry) => entry.name === "page.export-subtree");
+    expect(exportOperation).toMatchObject({
+      executable: true,
+      mutationClass: "read",
+      requiredPermission: "READ",
+      requiresConfirmation: false,
+      supportsDryRun: true,
+    });
+    expect(exportOperation).not.toHaveProperty("inputSchema");
+    expect(exportOperation).not.toHaveProperty("sourceParameters");
   });
 
   it("creates a values-empty .env template only when absent", async () => {

@@ -1,6 +1,6 @@
 {
   "name": "miku-confluence",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Confluence Cloud REST API v2 CLI with faithful operations and safe workflows.",
   "license": "Apache-2.0",
   "type": "module",
