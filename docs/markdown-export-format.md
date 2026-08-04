@@ -97,11 +97,13 @@ stable `confluence-page:<pageId>` target and a diagnostic. Attachment links and
 images use the copied ID-based `attachments/<attachmentId>/content.<ext>` path
 when a unique downloaded attachment is available.
 
-Confluence macros and storage elements outside this supported subset are never
-silently discarded. They are emitted as a labelled `confluence-storage` fenced
-block containing an XML serialization and create an `UNSUPPORTED_STORAGE_NODE`
-warning in the page sidecar. This preserves an explicit review point while the
-canonical `body.storage.xml` remains available in the input snapshot.
+Top-level Confluence macros, complex tables, and other storage elements outside
+the supported subset are never silently discarded. They are emitted as a
+labelled `confluence-extension` fenced block with a generated `blockKey`; the
+sidecar v4 holds the raw fragment and its digest. The Markdown contains no raw
+XML. A duplicate, missing, unknown, or changed extension is rejected during
+preserving preparation. Nested unsupported nodes remain the older visible
+`confluence-storage` fallback and are not rescuable in this phase.
 
 Known presentation attributes (`data-font-size`, `font-size`, `margin-left`,
 `text-align`, `color`, and `background-color`) have no ordinary Markdown
@@ -133,7 +135,7 @@ tools which prefer JSON over Markdown front matter.
 
 ```json
 {
-  "schemaVersion": "miku-confluence.markdown-page-attributes/v2",
+  "schemaVersion": "miku-confluence.markdown-page-attributes/v4",
   "pageId": "100",
   "source": {
     "storageSha256": "<source body.storage.xml SHA-256>",
@@ -157,6 +159,29 @@ tools which prefer JSON over Markdown front matter.
       }
     }
   ],
+  "extensions": [
+    {
+      "blockKey": "b-<deterministic digest>",
+      "kind": "structured-macro",
+      "label": "info",
+      "storagePath": "$.children[5]",
+      "storageFragment": "<ac:structured-macro .../>",
+      "storageFragmentSha256": "<fragment SHA-256>"
+    }
+  ],
+  "inlineRanges": [
+    {
+      "itemKey": "i-<deterministic digest>",
+      "attribute": "color",
+      "blockKey": "b-<deterministic digest>",
+      "normalizedInlinePath": "$.blocks[4].inlineSource.children[1]",
+      "sourceRange": { "start": 7, "end": 13 },
+      "sourceText": "coloured",
+      "sourceTextSha256": "<digest>",
+      "sourceTextOccurrenceCount": 1,
+      "storagePath": "$.children[4].children[1]"
+    }
+  ],
   "annotations": [
     {
       "blockKey": "b-<deterministic digest>",
@@ -169,13 +194,15 @@ tools which prefer JSON over Markdown front matter.
 }
 ```
 
-The v2 sidecar preserves recognised opaque IDs (`local-id`, `ac:local-id`, and
+The v4 sidecar preserves recognised opaque IDs (`local-id`, `ac:local-id`, and
 `ac:macro-id`) and presentation attributes separately from readable Markdown.
-It also records a digest-bound top-level baseline block map. `storagePath` is
-source evidence, not an edit-stable Markdown selector. `blockKey` identifies a
-block only inside this export lineage and is never a Confluence content ID.
+It also records a digest-bound top-level baseline block map and, for the typed
+inline subset, exact source text/range evidence. `storagePath`, range offsets,
+and the inline path are source evidence, not edit-stable Markdown selectors.
+`blockKey` identifies a block only inside this export lineage and is never a
+Confluence content ID.
 
-`page.inspect-markdown-preservation` validates the front matter, v2 sidecar,
+`page.inspect-markdown-preservation` validates the front matter, v4 sidecar,
 and complete snapshot provenance, then writes a new local mapping report,
 preservation ledger, and diagnostics directory. It does not load credentials,
 generate candidate Storage, create a plan, or contact the connected Confluence
@@ -188,18 +215,23 @@ profile to create a local-only review candidate. Phase 22.2b-1 restores only
 direct, uniquely mapped `text-align` and `margin-left` values on compatible
 top-level paragraphs or headings. The source Storage is re-inspected so an
 unknown or duplicate style declaration cannot disappear merely because it was
-not an ordinary Markdown feature. Color, background color, font size, inline
-ranges, opaque identifiers, macros, tasks, and table metadata remain blocked
-in this profile. Its preserving plan is intentionally not accepted by the
-current apply workflow.
+not an ordinary Markdown feature. Phase 22.2b-2 additionally restores typed
+`color`, `background-color`, `font-size`, and `data-font-size` only where the
+generated inline baseline and candidate each prove one exact range in a
+uniquely mapped compatible block. Phase 22.2c also reinserts an unchanged
+top-level `confluence-extension` fragment byte-for-byte from the sidecar when
+its key, kind, label, source fragment, and placement all match. Editing across
+a preserved range, repeated range text, nested source markup, opaque
+identifiers, nested macros/tasks, and table metadata remain blocked. Its
+preserving plan is intentionally not accepted by the current apply workflow.
 
 The reviewed Phase 22.2 mapping, cleanliness, stale-detection, preservation,
 and postcondition design is recorded in
 [Markdown/Storage Preservation Round-trip Design](markdown-storage-preservation-design.md).
 It deliberately keeps ordinary blocks free of hidden IDs and treats the current
-v2 sidecar as local preservation evidence; only the narrow review-only
-block-presentation rescue is implemented so far, while writable apply remains
-a later profile phase.
+v4 sidecar as local preservation evidence; the narrow review-only block,
+exact-inline, and opaque-extension rescues are implemented, while writable
+apply remains a later profile phase.
 
 ### `diagnostics.json`
 

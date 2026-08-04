@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://miku-soft.example/miku-confluence/markdown-page-attributes.schema.json",
-  "title": "miku-confluence Markdown page attributes v2",
+  "title": "miku-confluence Markdown page attributes v4",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "pageId", "source", "blocks", "annotations"],
+  "required": ["schemaVersion", "pageId", "source", "blocks", "extensions", "inlineRanges", "annotations"],
   "properties": {
-    "schemaVersion": { "const": "miku-confluence.markdown-page-attributes/v2" },
+    "schemaVersion": { "const": "miku-confluence.markdown-page-attributes/v4" },
     "pageId": { "type": "string", "pattern": "^[0-9]+$" },
     "source": {
       "type": "object",
@@ -22,6 +22,14 @@
     "blocks": {
       "type": "array",
       "items": { "$ref": "#/$defs/block" }
+    },
+    "extensions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/opaqueExtension" }
+    },
+    "inlineRanges": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/inlineRange" }
     },
     "annotations": {
       "type": "array",
@@ -65,6 +73,43 @@
     },
     "blockKind": {
       "enum": ["blockQuote", "fencedCode", "heading", "list", "paragraph", "table", "thematicBreak"]
+    },
+    "inlineRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemKey", "attribute", "blockKey", "normalizedInlinePath", "sourceText", "sourceTextSha256", "sourceTextOccurrenceCount", "storagePath"],
+      "properties": {
+        "itemKey": { "type": "string", "pattern": "^i-[a-f0-9]{64}$" },
+        "attribute": { "enum": ["background-color", "color", "data-font-size", "font-size"] },
+        "blockKey": { "type": "string", "pattern": "^b-[a-f0-9]{64}$" },
+        "normalizedInlinePath": { "type": "string", "pattern": "^\\$\\.blocks\\[[0-9]+\\]\\.inlineSource(?:\\.children\\[[0-9]+\\])*$" },
+        "sourceRange": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start", "end"],
+          "properties": {
+            "start": { "type": "integer", "minimum": 0 },
+            "end": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "sourceText": { "type": "string", "minLength": 1 },
+        "sourceTextSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "sourceTextOccurrenceCount": { "type": "integer", "minimum": 0 },
+        "storagePath": { "type": "string", "pattern": "^\\$" }
+      }
+    },
+    "opaqueExtension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blockKey", "kind", "label", "storagePath", "storageFragment", "storageFragmentSha256"],
+      "properties": {
+        "blockKey": { "type": "string", "pattern": "^b-[a-f0-9]{64}$" },
+        "kind": { "enum": ["complex-table", "storage-node", "structured-macro"] },
+        "label": { "type": "string", "minLength": 1, "pattern": "^[^\\r\\n]+$" },
+        "storagePath": { "type": "string", "pattern": "^\\$\\.children\\[[0-9]+\\]$" },
+        "storageFragment": { "type": "string", "minLength": 1 },
+        "storageFragmentSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
     },
     "annotation": {
       "type": "object",
