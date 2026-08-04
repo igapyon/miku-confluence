@@ -49,11 +49,15 @@ Update this section while working. Do not rewrite unrelated TODO items.
 - [x] Phase 22.2 design: clean Markdown、sidecar baseline block map、stale検知、preservation ledger、table/macro/style境界、拡張postconditionを規範化する
 - [x] Phase 22.2a: sidecar v2とlocal-only `page.inspect-markdown-preservation`のblock mapping reportを実装し、candidate Storageとwrite挙動を変更せずに、stale/ambiguous/opaque ID blockerを検証する
 - [x] Phase 22.2b-1: direct top-level `text-align`/`margin-left`をtyped local candidateへ復元し、preserving planをreview-onlyに固定する
-- [ ] Phase 22.2b-2–d: exact inline range、opaque extension、fake-transport applyの順にwritable rescueを実装する
+- [x] Phase 22.2b-2: sidecar v3のexact inline rangeを追加し、typed `color`/`background-color`/`font-size`/`data-font-size`をreview-only candidateへ復元する
+- [x] Phase 22.2c: sidecar v4のraw fragmentと`confluence-extension`を追加し、unchanged top-level macro/tableをreview-only candidateへ再挿入する
+- [x] Phase 22.2d: preserving review planをadapter内部のfake portだけでpre-read / one PUT / post-readし、opaque fragmentの位置・重複数・内容をpostcondition検証する
+- [x] Phase 22.2e（初回）: 指定scratch page `786445`へUUID形式`ac:macro-id`付き`info` macroを一件だけ追加し、独立re-readでbyte-identical保持、v4 export再捕捉、no-op preserving prepareを確認する
+- [ ] 必要に応じ、他のopaque identifier / normalization classを別途明示承認したscratch-page probeでcharacterizeする
 
 ### Blockers
 
-- なし。Phase 22.2b-1は完了し、candidateはlocal review-onlyである。次は22.2b-2のexact inline rangeであり、live write、live import、existing-page sync、attachment upload、reference remapは着手しない。
+- なし。Phase 22.2eの初回macro ID characterizationまで完了した。opaque identifier一般の書込み許可、public preserving apply、live import、existing-page sync、attachment upload、reference remapは着手しない。追加のidentifier probeは別途明示承認が必要である。
 
 ### Retry Log
 

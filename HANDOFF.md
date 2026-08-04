@@ -67,7 +67,7 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 ## Next Action
 
 - Phase 20のscratch-page updateおよび指定parent配下のchild-page create live検証を完了した。通常test、CI、package smokeは接続先サイトへ接続させない。live child pageはdeleteせず接続先サイトに残っている。
-- Phase 21を完了した。complete Storage snapshotを正本に、target space/parent配下へsource page ID mappingを固定したcreate-only importをlocal prepareとguarded applyで実装・fake transport検証した。live importは実施していない。Phase 22.1も完了し、page `229480`のsanitized frozen conformance fixtureを基準に、page出自front matter、opaque ID/presentation属性sidecar、loss diagnosticをread-only Markdown exportへ追加した。Phase 22.2aではsidecar v2 baseline block map、`page.inspect-markdown-preservation`、決定的mapping、stale/loss時のfail-closed、preservation ledgerを実装した。Phase 22.2b-1も完了し、明示`preservationProfile`でdirect top-level `text-align`/`margin-left`をtyped local candidateへ復元するreview-only prepare modeを追加した。source styleを再検証し、unknown/duplicate style、inline/nested属性、opaque IDはblockする。preserving planは`applyEligible: false`で現行applyに受理されない。`229480`のvisible no-opはStorage byteをそのまま保持する。次は22.2b-2のexact inline rangeである。opaqueなConfluence IDは再利用を仮定せず、re-readで検証する。
+- Phase 21を完了した。complete Storage snapshotを正本に、target space/parent配下へsource page ID mappingを固定したcreate-only importをlocal prepareとguarded applyで実装・fake transport検証した。live importは実施していない。Phase 22.1も完了し、page `229480`のsanitized frozen conformance fixtureを基準に、page出自front matter、opaque ID/presentation属性sidecar、loss diagnosticをread-only Markdown exportへ追加した。Phase 22.2aではsidecar v2 baseline block map、`page.inspect-markdown-preservation`、決定的mapping、stale/loss時のfail-closed、preservation ledgerを実装した。Phase 22.2b-1/2でblock/inline presentationをreview-only candidateへ復元した。Phase 22.2cでsidecarをv4へ進め、top-level macro/table/storage nodeをraw fragmentと`confluence-extension`へ分離した。prepareはextension grammar、blockKey、kind/label、source fragment digest、source Storage serialization、unique placementを再検証し、unchanged fragmentだけをcandidateへ再挿入する。Phase 22.2dではこのcandidateをadapter内部のfake portだけでpre-read、one PUT、post-readし、`xml-serializer-exact/v1`でopaque fragmentの最終位置・重複数・内容を検証するpostconditionを追加した。Phase 22.2eの初回characterizationは利用者指定scratch page `786445`だけに限定し、UUID形式`ac:macro-id`付き`info` macroを一件追加した。独立root-only re-readはversion 3でcandidate Storageとbyte-identical、v4 exportはextension/annotationとして再捕捉、no-op preserving prepareは成功した。このevidenceは当該tenantのmacro classのみで、opaque ID一般の書込み許可やpublic preserving applyは追加しない。
 
 ## Relevant Files
 
@@ -110,11 +110,14 @@ Keep it concise. Do not use this as a full work log or a replacement for `TODO.m
 - `src/core/markdown/storage-to-markdown.ts`: Storage annotation抽出、presentation属性sidecar用のdiagnostic
 - `src/adapters/filesystem/markdown-export.ts`: `mikuConfluence` front matter、page属性sidecar、sidecar digest出力
 - `docs/markdown-export-format.md`, `docs/schemas/markdown-page-attributes.schema.json`: front matterとpage.attributesの公開契約
-- `docs/markdown-storage-preservation-design.md`: Phase 22.2のclean Markdown、sidecar v2、block mapping、loss/stale、feature境界、postcondition設計
-- `src/core/markdown/preservation.ts`, `src/adapters/filesystem/markdown-preservation-inspect.ts`: sidecar v2 baseline block map、front matter/sidecar検証、local mapping/ledger artifact writer
+- `docs/markdown-storage-preservation-design.md`: Phase 22.2のclean Markdown、sidecar v4、block/inline/opaque mapping、loss/stale、feature境界、postcondition設計
+- `src/core/markdown/preservation.ts`, `src/adapters/filesystem/markdown-preservation-inspect.ts`: sidecar v4 baseline block/inline range/raw fragment、front matter/sidecar検証、local mapping/ledger artifact writer
 - `test/unit/markdown-preservation-inspection.test.ts`: edited/ambiguous/staleとpage `229480` fixtureのlocal-only inspection検証
 - `src/core/markdown/block-presentation.ts`, `src/adapters/filesystem/markdown-preserving-update-prepare.ts`: typed block style parser、source-style再検査、candidate復元/projection、review-only preserving plan
+- `src/adapters/filesystem/markdown-preserving-update-apply.ts`: public CLIへ露出しないfake-port専用のpreserving apply / opaque postcondition検証
 - `test/unit/markdown-preserving-update-prepare.test.ts`: block属性candidate、unknown style block、`229480` no-opの回帰検証
+- `test/unit/apply-markdown-preserving-update.test.ts`: one fake PUT、opaque fragment postcondition、divergence/no-retryの検証
+- `workplace/live-preservation-786445-phase22e/run-record.md`: Phase 22.2e scratch-page macro-ID characterizationの非秘密run record（ignored）
 - `test/fixtures/contracts/conformance-page-229480/`: 利用者指定pageを基にしたsanitized frozen content-fidelity fixture
 - `/private/tmp/miku-confluence-page-229480-snapshot-20260804`: 利用者指定page `229480`のread-only root-only snapshot（非trackedの観察用）
 - `/private/tmp/miku-confluence-page-229480-markdown-20260804`: 同snapshotの派生Markdownとunsupported diagnostics（非trackedの観察用）

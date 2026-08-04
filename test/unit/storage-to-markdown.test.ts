@@ -26,8 +26,11 @@ describe("storage-to-Markdown conversion", () => {
       { pageId: "100", pageIds: new Set(["100"]), attachmentsByPageId: new Map() },
     );
 
-    expect(result.markdown).toContain("```confluence-storage");
-    expect(result.markdown).toContain("ac:structured-macro");
+    expect(result.markdown).toContain("```confluence-extension");
+    expect(result.markdown).toContain('kind: "structured-macro"');
+    expect(result.opaqueBlocks).toEqual([
+      expect.objectContaining({ kind: "structured-macro", label: "toc", storagePath: "$.children[0]" }),
+    ]);
     expect(result.markdown).toContain("[999](confluence-page:999)");
     expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
       "UNSUPPORTED_STORAGE_NODE",

@@ -1,7 +1,8 @@
+import { DOMParser, Node, type Element } from "@xmldom/xmldom";
 import { canonicalJson, sha256 } from "./markdown-storage-profile.js";
 
 export const preservationProfileVersion = "miku-confluence.markdown-preservation/v1" as const;
-export const pageAttributesSchemaVersion = "miku-confluence.markdown-page-attributes/v2" as const;
+export const pageAttributesSchemaVersion = "miku-confluence.markdown-page-attributes/v4" as const;
 
 export type PreservationBlockKind = "blockQuote" | "fencedCode" | "heading" | "list" | "paragraph" | "table" | "thematicBreak";
 export type PreservationMappingState = "ambiguous" | "deleted" | "edited" | "incompatible" | "moved" | "unchanged";
@@ -43,6 +44,32 @@ export interface PreservationAnnotation {
   readonly storagePath: string;
 }
 
+/** A source inline presentation item bound to one top-level Markdown block. */
+export interface PreservationInlineRange {
+  readonly itemKey: string;
+  readonly attribute: "background-color" | "color" | "data-font-size" | "font-size";
+  readonly blockKey: string;
+  readonly normalizedInlinePath: string;
+  readonly sourceRange?: {
+    readonly end: number;
+    readonly start: number;
+  };
+  readonly sourceText: string;
+  readonly sourceTextSha256: string;
+  readonly sourceTextOccurrenceCount: number;
+  readonly storagePath: string;
+}
+
+/** A raw, read-only Storage fragment selected only by its generated extension block. */
+export interface PreservationOpaqueExtension {
+  readonly blockKey: string;
+  readonly kind: "complex-table" | "storage-node" | "structured-macro";
+  readonly label: string;
+  readonly storageFragment: string;
+  readonly storageFragmentSha256: string;
+  readonly storagePath: string;
+}
+
 export interface PreservationSidecar {
   readonly schemaVersion: typeof pageAttributesSchemaVersion;
   readonly pageId: string;
@@ -53,6 +80,8 @@ export interface PreservationSidecar {
     readonly mappingProfile: "miku-confluence.markdown-block-map/v1";
   };
   readonly blocks: readonly PreservationBaselineBlock[];
+  readonly extensions: readonly PreservationOpaqueExtension[];
+  readonly inlineRanges: readonly PreservationInlineRange[];
   readonly annotations: readonly PreservationAnnotation[];
 }
 
@@ -152,6 +181,49 @@ export function linkAnnotationsToBlocks(
   });
 }
 
+/**
+ * Build a compact inline baseline for the small typed presentation subset.
+ * The range records visible, normalized text and never acts as a selector by
+ * itself: later preparation also requires a unique mapped parent block and a
+ * unique exact range in the generated candidate.
+ */
+export function buildPreservationInlineRanges(
+  storage: string,
+  annotations: readonly PreservationAnnotation[],
+  blocks: readonly PreservationBaselineBlock[],
+): readonly PreservationInlineRange[] {
+  const document = parseStorageFragment(storage);
+  const result: PreservationInlineRange[] = [];
+  for (const annotation of annotations) {
+    if (annotation.blockKey === undefined || annotation.presentation === undefined) continue;
+    const block = blocks.find((item) => item.blockKey === annotation.blockKey);
+    const element = sourceElementAt(document, annotation.storagePath);
+    const blockElement = block === undefined ? undefined : sourceElementAt(document, block.storagePath);
+    if (block === undefined || element === undefined || blockElement === undefined) continue;
+    const sourceText = normalizeInlineText(element.textContent ?? "");
+    const blockText = normalizeInlineText(blockElement.textContent ?? "");
+    const occurrenceCount = sourceText.length === 0 ? 0 : countOccurrences(blockText, sourceText);
+    const start = occurrenceCount === 1 ? blockText.indexOf(sourceText) : -1;
+    for (const [attribute, value] of Object.entries(annotation.presentation)) {
+      if (!isInlinePresentationAttribute(attribute)) continue;
+      const sourceTextSha256 = sha256(sourceText);
+      const itemKey = `i-${sha256(canonicalJson({ attribute, blockKey: annotation.blockKey, sourceTextSha256, storagePath: annotation.storagePath, value }))}`;
+      result.push({
+        itemKey,
+        attribute,
+        blockKey: annotation.blockKey,
+        normalizedInlinePath: normalizedInlinePath(block, annotation.storagePath),
+        ...(start < 0 ? {} : { sourceRange: { start, end: start + sourceText.length } }),
+        sourceText,
+        sourceTextSha256,
+        sourceTextOccurrenceCount: occurrenceCount,
+        storagePath: annotation.storagePath,
+      });
+    }
+  }
+  return result.sort((left, right) => left.itemKey < right.itemKey ? -1 : left.itemKey > right.itemKey ? 1 : 0);
+}
+
 export function parsePreservationDocument(markdown: string, expectedTitle: string): { readonly ok: true; readonly value: PreservationDocument } | { readonly ok: false; readonly reason: string } {
   const normalized = markdown.replace(/\r\n?/gu, "\n").replace(/^\uFEFF/u, "");
   if (!normalized.startsWith("---\n")) return { ok: false, reason: "The working Markdown must begin with generated mikuConfluence front matter." };
@@ -168,9 +240,44 @@ export function parsePreservationDocument(markdown: string, expectedTitle: strin
   return { ok: true, value: { frontMatter: frontMatter.value, body, blocks: parsePreservationBody(body) } };
 }
 
+export interface PreservationBodyBlock {
+  readonly normalized: PreservationNormalizedBlock;
+  readonly source: string;
+}
+
+export interface PreservationExtensionBlock {
+  readonly blockKey: string;
+  readonly kind: PreservationOpaqueExtension["kind"];
+  readonly label: string;
+}
+
+/** Parse only the fixed, generated compact opaque extension grammar. */
+export function parseConfluenceExtensionBlock(source: string): { readonly extension: false } | { readonly extension: true; readonly ok: true; readonly value: PreservationExtensionBlock } | { readonly extension: true; readonly ok: false } {
+  const lines = source.replace(/\r\n?/gu, "\n").split("\n");
+  if ((lines[0] ?? "") !== "```confluence-extension") return { extension: false };
+  if (lines.length !== 5 || lines[4] !== "```") return { extension: true, ok: false };
+  const blockKey = /^blockKey: "(b-[a-f0-9]{64})"$/u.exec(lines[1] ?? "")?.[1];
+  const kind = /^kind: "(complex-table|storage-node|structured-macro)"$/u.exec(lines[2] ?? "")?.[1];
+  const labelMatch = /^label: ("(?:[^"\\]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*")$/u.exec(lines[3] ?? "");
+  if (blockKey === undefined || !isOpaqueExtensionKind(kind) || labelMatch?.[1] === undefined) return { extension: true, ok: false };
+  try {
+    const label: unknown = JSON.parse(labelMatch[1]);
+    return typeof label === "string" && label.length > 0 && !/[\r\n]/u.test(label)
+      ? { extension: true, ok: true, value: { blockKey, kind, label } }
+      : { extension: true, ok: false };
+  } catch {
+    return { extension: true, ok: false };
+  }
+}
+
 export function parsePreservationBody(markdown: string): readonly PreservationNormalizedBlock[] {
+  return parsePreservationBodyBlocks(markdown).map((block) => block.normalized);
+}
+
+/** Preserve each original Markdown block so opaque extension grammar can be checked exactly. */
+export function parsePreservationBodyBlocks(markdown: string): readonly PreservationBodyBlock[] {
   const lines = markdown.replace(/\r\n?/gu, "\n").replace(/^\uFEFF/u, "").split("\n");
-  const blocks: PreservationNormalizedBlock[] = [];
+  const blocks: PreservationBodyBlock[] = [];
   let index = 0;
   while (index < lines.length) {
     while (index < lines.length && (lines[index] ?? "").trim().length === 0) index += 1;
@@ -188,16 +295,17 @@ export function parsePreservationBody(markdown: string): readonly PreservationNo
         index += 1;
         if (new RegExp(`^\\s*${escapeRegExp(character)}{${marker.length},}\\s*$`, "u").test(current)) break;
       }
-      blocks.push(normalizedBlock("fencedCode", chunk.join("\n")));
+      const source = chunk.join("\n");
+      blocks.push({ source, normalized: normalizedBlock("fencedCode", source) });
       continue;
     }
     if (/^(#{1,6})[ \t]+/u.test(line)) {
-      blocks.push(normalizedBlock("heading", line));
+      blocks.push({ source: line, normalized: normalizedBlock("heading", line) });
       index += 1;
       continue;
     }
     if (/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/u.test(line)) {
-      blocks.push(normalizedBlock("thematicBreak", line));
+      blocks.push({ source: line, normalized: normalizedBlock("thematicBreak", line) });
       index += 1;
       continue;
     }
@@ -207,7 +315,8 @@ export function parsePreservationBody(markdown: string): readonly PreservationNo
         chunk.push(lines[index] ?? "");
         index += 1;
       }
-      blocks.push(normalizedBlock("blockQuote", chunk.join("\n")));
+      const source = chunk.join("\n");
+      blocks.push({ source, normalized: normalizedBlock("blockQuote", source) });
       continue;
     }
     if (/^\s*(?:[-+*]|[0-9]+\.)[ \t]+/u.test(line)) {
@@ -219,7 +328,8 @@ export function parsePreservationBody(markdown: string): readonly PreservationNo
         chunk.push(current);
         index += 1;
       }
-      blocks.push(normalizedBlock("list", chunk.join("\n")));
+      const source = chunk.join("\n");
+      blocks.push({ source, normalized: normalizedBlock("list", source) });
       continue;
     }
     if (looksLikeTable(lines, index)) {
@@ -228,7 +338,8 @@ export function parsePreservationBody(markdown: string): readonly PreservationNo
         chunk.push(lines[index] ?? "");
         index += 1;
       }
-      blocks.push(normalizedBlock("table", chunk.join("\n")));
+      const source = chunk.join("\n");
+      blocks.push({ source, normalized: normalizedBlock("table", source) });
       continue;
     }
     const chunk: string[] = [];
@@ -237,7 +348,8 @@ export function parsePreservationBody(markdown: string): readonly PreservationNo
       chunk.push(lines[index] ?? "");
       index += 1;
     }
-    blocks.push(normalizedBlock("paragraph", chunk.join("\n")));
+    const source = chunk.join("\n");
+    blocks.push({ source, normalized: normalizedBlock("paragraph", source) });
   }
   return blocks;
 }
@@ -352,7 +464,7 @@ export function mapPreservationBlocks(
 }
 
 export function validatePreservationSidecar(value: unknown): { readonly ok: true; readonly value: PreservationSidecar } | { readonly ok: false; readonly reason: string } {
-  if (!isRecord(value) || value.schemaVersion !== pageAttributesSchemaVersion || !isPageId(value.pageId) || !isRecord(value.source) || !Array.isArray(value.blocks) || !Array.isArray(value.annotations)) {
+  if (!isRecord(value) || value.schemaVersion !== pageAttributesSchemaVersion || !isPageId(value.pageId) || !isRecord(value.source) || !Array.isArray(value.blocks) || !Array.isArray(value.extensions) || !Array.isArray(value.inlineRanges) || !Array.isArray(value.annotations)) {
     return { ok: false, reason: "The attribute sidecar is not a supported preservation sidecar." };
   }
   const source = value.source;
@@ -381,6 +493,22 @@ export function validatePreservationSidecar(value: unknown): { readonly ok: true
       ...(presentation === undefined ? {} : { presentation }),
     });
   }
+  const inlineRanges: PreservationInlineRange[] = [];
+  const seenInlineKeys = new Set<string>();
+  for (const item of value.inlineRanges) {
+    const parsed = parseInlineRange(item, seenKeys);
+    if (parsed.ok === false || seenInlineKeys.has(parsed.value.itemKey)) return { ok: false, reason: parsed.ok === false ? parsed.reason : "The preservation sidecar repeats an inline item key." };
+    seenInlineKeys.add(parsed.value.itemKey);
+    inlineRanges.push(parsed.value);
+  }
+  const extensions: PreservationOpaqueExtension[] = [];
+  const seenExtensionKeys = new Set<string>();
+  for (const item of value.extensions) {
+    const parsed = parseOpaqueExtension(item, seenKeys);
+    if (parsed.ok === false || seenExtensionKeys.has(parsed.value.blockKey)) return { ok: false, reason: parsed.ok === false ? parsed.reason : "The preservation sidecar repeats an opaque extension block key." };
+    seenExtensionKeys.add(parsed.value.blockKey);
+    extensions.push(parsed.value);
+  }
   return {
     ok: true,
     value: {
@@ -393,7 +521,57 @@ export function validatePreservationSidecar(value: unknown): { readonly ok: true
         ...(typeof source.version === "number" ? { version: source.version } : {}),
       },
       blocks,
+      extensions,
+      inlineRanges,
       annotations,
+    },
+  };
+}
+
+function parseOpaqueExtension(value: unknown, blockKeys: ReadonlySet<string>): { readonly ok: true; readonly value: PreservationOpaqueExtension } | { readonly ok: false; readonly reason: string } {
+  if (!isRecord(value)
+    || typeof value.blockKey !== "string" || !blockKeys.has(value.blockKey)
+    || !isOpaqueExtensionKind(value.kind) || typeof value.label !== "string" || value.label.length === 0 || /[\r\n]/u.test(value.label)
+    || typeof value.storagePath !== "string" || !/^\$\.children\[[0-9]+\]$/u.test(value.storagePath)
+    || typeof value.storageFragment !== "string" || value.storageFragment.length === 0
+    || typeof value.storageFragmentSha256 !== "string" || !isDigest(value.storageFragmentSha256)) {
+    return { ok: false, reason: "The preservation sidecar has an invalid opaque extension." };
+  }
+  if (sha256(value.storageFragment) !== value.storageFragmentSha256) return { ok: false, reason: "The preservation sidecar opaque extension digest is invalid." };
+  return { ok: true, value: { blockKey: value.blockKey, kind: value.kind, label: value.label, storagePath: value.storagePath, storageFragment: value.storageFragment, storageFragmentSha256: value.storageFragmentSha256 } };
+}
+
+function parseInlineRange(value: unknown, blockKeys: ReadonlySet<string>): { readonly ok: true; readonly value: PreservationInlineRange } | { readonly ok: false; readonly reason: string } {
+  if (!isRecord(value)
+    || typeof value.itemKey !== "string" || !/^i-[a-f0-9]{64}$/u.test(value.itemKey)
+    || !isInlinePresentationAttribute(value.attribute)
+    || typeof value.blockKey !== "string" || !blockKeys.has(value.blockKey)
+    || typeof value.normalizedInlinePath !== "string" || !/^\$\.blocks\[[0-9]+\]\.inlineSource(?:\.children\[[0-9]+\])*$/u.test(value.normalizedInlinePath)
+    || typeof value.storagePath !== "string" || !value.storagePath.startsWith("$")
+    || typeof value.sourceText !== "string" || typeof value.sourceTextSha256 !== "string" || !isDigest(value.sourceTextSha256)
+    || typeof value.sourceTextOccurrenceCount !== "number" || !Number.isSafeInteger(value.sourceTextOccurrenceCount) || value.sourceTextOccurrenceCount < 0) {
+    return { ok: false, reason: "The preservation sidecar has an invalid inline range." };
+  }
+  if (value.sourceTextSha256 !== sha256(value.sourceText)) return { ok: false, reason: "The preservation sidecar inline text digest is invalid." };
+  let sourceRange: PreservationInlineRange["sourceRange"];
+  if (value.sourceRange !== undefined) {
+    if (!isRecord(value.sourceRange) || typeof value.sourceRange.start !== "number" || typeof value.sourceRange.end !== "number" || !Number.isSafeInteger(value.sourceRange.start) || !Number.isSafeInteger(value.sourceRange.end) || value.sourceRange.start < 0 || value.sourceRange.end <= value.sourceRange.start || value.sourceRange.end - value.sourceRange.start !== value.sourceText.length || value.sourceTextOccurrenceCount !== 1) return { ok: false, reason: "The preservation sidecar inline range is invalid." };
+    sourceRange = { start: value.sourceRange.start, end: value.sourceRange.end };
+  } else if (value.sourceTextOccurrenceCount === 1) {
+    return { ok: false, reason: "The preservation sidecar omits a unique inline range." };
+  }
+  return {
+    ok: true,
+    value: {
+      itemKey: value.itemKey,
+      attribute: value.attribute,
+      blockKey: value.blockKey,
+      normalizedInlinePath: value.normalizedInlinePath,
+      ...(sourceRange === undefined ? {} : { sourceRange }),
+      sourceText: value.sourceText,
+      sourceTextSha256: value.sourceTextSha256,
+      sourceTextOccurrenceCount: value.sourceTextOccurrenceCount,
+      storagePath: value.storagePath,
     },
   };
 }
@@ -491,6 +669,48 @@ function normalizedBlock(kind: PreservationBlockKind, source: string): Preservat
   return { kind, value };
 }
 
+function parseStorageFragment(storage: string) {
+  const parser = new DOMParser({ locator: false, onError(level, message) { if (level !== "warning") throw new Error(message); } });
+  return parser.parseFromString(`<miku-root xmlns:ac="http://atlassian.com/content" xmlns:ri="http://atlassian.com/resource/identifier">${storage}</miku-root>`, "application/xml");
+}
+
+function sourceElementAt(document: ReturnType<typeof parseStorageFragment>, storagePath: string): Element | undefined {
+  const root = document.documentElement;
+  if (root === null || !storagePath.startsWith("$")) return undefined;
+  let node: Node = root;
+  const segments = [...storagePath.matchAll(/\.children\[([0-9]+)\]/gu)];
+  if (`$${segments.map((item) => `.children[${item[1]}]`).join("")}` !== storagePath) return undefined;
+  for (const segment of segments) {
+    const child = node.childNodes.item(Number(segment[1]));
+    if (child === null) return undefined;
+    node = child;
+  }
+  return node.nodeType === Node.ELEMENT_NODE ? node as Element : undefined;
+}
+
+function normalizedInlinePath(block: PreservationBaselineBlock, storagePath: string): string {
+  const blockIndex = /^\$\.blocks\[([0-9]+)\]$/u.exec(block.baseline.markdownPath)?.[1];
+  const suffix = storagePath.slice(block.storagePath.length);
+  return `$.blocks[${blockIndex ?? "0"}].inlineSource${suffix}`;
+}
+
+function normalizeInlineText(value: string): string {
+  return value.replace(/\r\n?/gu, "\n").replace(/[\t\n ]+/gu, " ").trim();
+}
+
+function countOccurrences(value: string, needle: string): number {
+  if (needle.length === 0) return 0;
+  let count = 0;
+  let start = 0;
+  while (start <= value.length - needle.length) {
+    const index = value.indexOf(needle, start);
+    if (index < 0) break;
+    count += 1;
+    start = index + needle.length;
+  }
+  return count;
+}
+
 function startsPreservationBlock(lines: readonly string[], index: number): boolean {
   const line = lines[index] ?? "";
   return /^\s*(`{3,}|~{3,})/u.test(line)
@@ -544,6 +764,8 @@ function isPageId(value: unknown): value is string { return typeof value === "st
 function isDigest(value: unknown): value is string { return typeof value === "string" && /^[a-f0-9]{64}$/u.test(value); }
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 function isBlockKind(value: unknown): value is PreservationBlockKind { return value === "blockQuote" || value === "fencedCode" || value === "heading" || value === "list" || value === "paragraph" || value === "table" || value === "thematicBreak"; }
+function isInlinePresentationAttribute(value: unknown): value is PreservationInlineRange["attribute"] { return value === "background-color" || value === "color" || value === "data-font-size" || value === "font-size"; }
+function isOpaqueExtensionKind(value: unknown): value is PreservationOpaqueExtension["kind"] { return value === "complex-table" || value === "storage-node" || value === "structured-macro"; }
 function stringRecord(value: unknown): Readonly<Record<string, string>> | undefined {
   if (!isRecord(value) || Object.values(value).some((item) => typeof item !== "string")) return undefined;
   return value as Readonly<Record<string, string>>;

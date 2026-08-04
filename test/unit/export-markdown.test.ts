@@ -40,12 +40,15 @@ describe("snapshot.export-markdown", () => {
       const attributeText = await readFile(join(outputDirectory, "pages", "100", "page.attributes.json"), "utf8");
       const attributes = JSON.parse(attributeText);
       expect(attributes).toMatchObject({
-        schemaVersion: "miku-confluence.markdown-page-attributes/v2",
+        schemaVersion: "miku-confluence.markdown-page-attributes/v4",
         pageId: "100",
         source: { mappingProfile: "miku-confluence.markdown-block-map/v1" },
         annotations: [],
       });
       expect(attributes.blocks).toHaveLength(2);
+      expect(attributes.inlineRanges).toEqual([]);
+      expect(attributes.extensions).toEqual([]);
+      expect(attributes.source.markdownBodySha256).toBe(createHash("sha256").update(markdown.slice(markdown.indexOf("# Root\n\n") + "# Root\n\n".length), "utf8").digest("hex"));
       expect(markdown).toContain(createHash("sha256").update(attributeText, "utf8").digest("hex"));
       expect(await readFile(join(outputDirectory, "pages", "100", "attachments", "att300", "content.png"), "utf8")).toBe("png-bytes");
       const manifest = JSON.parse(await readFile(join(outputDirectory, "markdown-export.json"), "utf8")) as { source: { rootPageId: string } };
@@ -81,18 +84,26 @@ describe("snapshot.export-markdown", () => {
       expect(markdown).toContain("# タイトル行の確認");
       const attributes = JSON.parse(await readFile(join(outputDirectory, "pages", "229480", "page.attributes.json"), "utf8"));
       expect(attributes).toMatchObject({
-        schemaVersion: "miku-confluence.markdown-page-attributes/v2",
+        schemaVersion: "miku-confluence.markdown-page-attributes/v4",
         pageId: "229480",
         source: { version: 7, mappingProfile: "miku-confluence.markdown-block-map/v1" },
       });
       expect(attributes.blocks.length).toBeGreaterThan(0);
+      expect(attributes.inlineRanges).toEqual(expect.arrayContaining([
+        expect.objectContaining({ attribute: "data-font-size", sourceText: "小さいテキスト", sourceTextOccurrenceCount: 1 }),
+        expect.objectContaining({ attribute: "color", sourceText: "色付きテキスト", sourceTextOccurrenceCount: 1 }),
+      ]));
+      expect(attributes.extensions).toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: "complex-table", storagePath: expect.stringMatching(/^\$\.children\[/u) }),
+        expect.objectContaining({ kind: "structured-macro", label: "status", storageFragmentSha256: expect.stringMatching(/^[a-f0-9]{64}$/u) }),
+      ]));
       expect(attributes.annotations).toEqual(expect.arrayContaining([
         expect.objectContaining({ blockKey: expect.stringMatching(/^b-[a-f0-9]{64}$/u), nodeName: "p", opaqueIdentifiers: { "local-id": "small-text" }, presentation: { "data-font-size": "small" } }),
         expect.objectContaining({ nodeName: "p", presentation: { "margin-left": "30.0px", "text-align": "center" } }),
         expect.objectContaining({ nodeName: "span", presentation: { color: "rgb(76,154,255)", "background-color": "rgb(253,208,236)" } }),
         expect.objectContaining({ nodeName: "ac:structured-macro", opaqueIdentifiers: { "ac:macro-id": "status-macro" } }),
       ]));
-      expect(markdown).toContain("confluence-storage");
+      expect(markdown).toContain("confluence-extension");
     } finally {
       await rm(parent, { recursive: true, force: true });
     }

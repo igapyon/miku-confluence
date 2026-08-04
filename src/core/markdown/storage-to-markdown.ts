@@ -16,6 +16,7 @@ export interface StorageToMarkdownResult {
   readonly annotations: readonly StorageAnnotation[];
   readonly diagnostics: readonly Diagnostic[];
   readonly markdown: string;
+  readonly opaqueBlocks: readonly StorageOpaqueBlock[];
   readonly renderedBlocks: readonly StorageRenderedBlock[];
 }
 
@@ -33,10 +34,20 @@ export interface StorageAnnotation {
   readonly storagePath: string;
 }
 
+/** A top-level Storage fragment rendered as a compact, read-only extension. */
+export interface StorageOpaqueBlock {
+  readonly kind: "complex-table" | "storage-node" | "structured-macro";
+  readonly label: string;
+  readonly placeholder: string;
+  readonly storagePath: string;
+  readonly storageSubtree: string;
+}
+
 interface RenderContext extends StorageToMarkdownOptions {
   readonly annotations: StorageAnnotation[];
   readonly diagnostics: Diagnostic[];
   readonly fallbackNodes: Set<Node>;
+  readonly opaqueBlocks: StorageOpaqueBlock[];
 }
 
 const serializer = new XMLSerializer();
@@ -46,7 +57,7 @@ export function convertStorageToMarkdown(storage: string, options: StorageToMark
   const document = parseStorageFragment(storage);
   const root = document.documentElement;
   if (root === null) throw new Error("The storage body could not be parsed as XML.");
-  const context: RenderContext = { ...options, annotations: [], diagnostics, fallbackNodes: new Set<Node>() };
+  const context: RenderContext = { ...options, annotations: [], diagnostics, fallbackNodes: new Set<Node>(), opaqueBlocks: [] };
   const renderedBlocks: StorageRenderedBlock[] = [];
   let rendered = "";
   for (let index = 0; index < root.childNodes.length; index += 1) {
@@ -66,7 +77,7 @@ export function convertStorageToMarkdown(storage: string, options: StorageToMark
     }
   }
   const markdown = normalizeMarkdown(rendered);
-  return { markdown, diagnostics, annotations: context.annotations, renderedBlocks };
+  return { markdown, diagnostics, annotations: context.annotations, opaqueBlocks: context.opaqueBlocks, renderedBlocks };
 }
 
 function parseStorageFragment(storage: string) {
@@ -119,12 +130,12 @@ function renderNode(node: Node, context: RenderContext, mode: "block" | "inline"
   if (tag === "a") return htmlLink(element, context, storagePath);
   if (tag === "img") return htmlImage(element, context);
   if (tag === "ac:link") return confluenceLink(element, context, storagePath);
-  if (tag === "ac:image") return confluenceImage(element, context);
+  if (tag === "ac:image") return confluenceImage(element, context, storagePath);
   if (tag === "span" || tag === "div" || tag === "section" || tag === "article" || tag === "body") {
     const rendered = renderChildren(element, context, mode, storagePath);
     return tag === "div" || tag === "section" || tag === "article" || tag === "body" ? `${rendered}\n` : rendered;
   }
-  return storageFallback(element, context);
+  return storageFallback(element, context, storagePath);
 }
 
 function renderList(element: Element, context: RenderContext, ordered: boolean, depth: number, storagePath: string): string {
@@ -193,18 +204,18 @@ function confluenceLink(element: Element, context: RenderContext, storagePath: s
       return `[${label || pageId}](${target})`;
     }
   }
-  return storageFallback(element, context);
+  return storageFallback(element, context, storagePath);
 }
 
-function confluenceImage(element: Element, context: RenderContext): string {
+function confluenceImage(element: Element, context: RenderContext, storagePath: string): string {
   const attachment = findDescendant(element, "ri:attachment");
-  if (attachment === undefined) return storageFallback(element, context);
+  if (attachment === undefined) return storageFallback(element, context, storagePath);
   const filename = attribute(attachment, "ri:filename", "filename");
   const page = findDescendant(element, "ri:page");
   const attachmentPageId = page === undefined
     ? context.pageId
     : attribute(page, "ri:content-id", "content-id") ?? context.pageId;
-  if (filename === undefined) return storageFallback(element, context);
+  if (filename === undefined) return storageFallback(element, context, storagePath);
   return `![${escapeMarkdownText(filename)}](${resolveAttachment(attachmentPageId, filename, context)})`;
 }
 
@@ -280,18 +291,26 @@ function collectStorageAnnotation(element: Element, context: RenderContext, stor
   }
 }
 
-function storageFallback(element: Element, context: RenderContext): string {
+function storageFallback(element: Element, context: RenderContext, storagePath: string): string {
   if (!context.fallbackNodes.has(element)) {
     context.fallbackNodes.add(element);
     context.diagnostics.push({
       severity: "warning",
       code: "UNSUPPORTED_STORAGE_NODE",
-      message: "A Confluence storage element was preserved as an explicit Markdown fallback.",
+      message: "A Confluence storage element was preserved as an explicit Markdown fallback or opaque extension.",
       operation: "snapshot.export-markdown",
       pageId: context.pageId,
     });
   }
   const serialized = serializer.serializeToString(element);
+  if (/^\$\.children\[[0-9]+\]$/u.test(storagePath)) {
+    const placeholder = `__miku_opaque_${context.opaqueBlocks.length + 1}__`;
+    const tag = element.nodeName.toLowerCase();
+    const kind = tag === "table" ? "complex-table" : tag === "ac:structured-macro" ? "structured-macro" : "storage-node";
+    const label = kind === "structured-macro" ? element.getAttribute("ac:name") ?? "macro" : tag;
+    context.opaqueBlocks.push({ kind, label, placeholder, storagePath, storageSubtree: serialized });
+    return `\`\`\`confluence-extension\nblockKey: "${placeholder}"\nkind: "${kind}"\nlabel: ${JSON.stringify(label)}\n\`\`\`\n\n`;
+  }
   const fence = `\`${"`".repeat(Math.max(2, longestBacktickRun(serialized)))}`;
   return `${fence}confluence-storage\n${serialized}\n${fence}\n\n`;
 }

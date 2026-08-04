@@ -113,7 +113,7 @@ then creates the root and descendants in source traversal order.
 
 `page.inspect-markdown-preservation` is an implemented local-only Workflow.
 It accepts a complete snapshot page, an exported `page.md` with its adjacent
-digest-bound v2 attribute sidecar, and an explicit preservation profile. It
+digest-bound v4 attribute sidecar, and an explicit preservation profile. It
 produces a deterministic block-mapping report and preservation ledger; it does
 not read configuration, load credentials, generate candidate Storage XML,
 create an update plan, or contact the connected Confluence site.
@@ -124,6 +124,15 @@ generate a candidate Storage artifact for the small typed presentation subset,
 but writes a distinct preserving plan with `applyEligible: false`. The current
 `page.apply-markdown-update` rejects that plan schema, so this mode makes no
 Confluence request.
+
+Phase 22.2d adds an adapter-internal fake-port test only. It consumes the same
+immutable preserving review plan, checks every artifact digest, executes
+pre-read → one fake PUT → post-read, and writes an accepted Storage artifact
+plus an opaque-extension postcondition record. The fixed normalization rule is
+`xml-serializer-exact/v1`: every expected fragment must remain at its reviewed
+top-level candidate location, with no missing or duplicate digest. This helper
+is not exported by the runtime or wired to the CLI; the public apply command
+continues to reject preserving plans and cannot make a live request from them.
 
 ## Streams
 
@@ -274,7 +283,7 @@ new output directory:
 
 Its `--dry-run` validates only the input envelope. A normal inspection validates
 the page/title/version/Storage provenance, front matter digest, sidecar digest,
-and sidecar v2 block-map integrity before atomically writing:
+and sidecar v4 block-map, inline-range, and opaque-fragment integrity before atomically writing:
 
 ```text
 preservation-inspection/
@@ -304,12 +313,21 @@ Use the existing prepare operation with an explicit profile:
 }
 ```
 
-The command validates the complete snapshot, front matter, v2 sidecar, and a
+The command validates the complete snapshot, front matter, v4 sidecar, and a
 fresh block map; it does not trust an older inspection directory. In Phase
 22.2b-1 it can reconstruct only direct top-level `text-align` and
 `margin-left` on unchanged-kind `p` or `h1`–`h6` blocks. Values are parsed by a
-small typed CSS subset. Unknown, duplicate, conflicting, nested, inline, or
+small typed CSS subset. Phase 22.2b-2 additionally reconstructs typed
+`color`, `background-color`, `font-size`, and `data-font-size` only when a
+unique mapped parent and one exact generated inline range prove the boundary.
+Unknown, duplicate, conflicting, nested, repeated, range-crossing, or
 unsupported presentation declarations block the plan instead of being copied.
+An unchanged top-level `confluence-extension` is removed from the ordinary
+Markdown profile only after its fixed three-field grammar, sidecar fragment
+digest, source Storage serialization, and mapped placement agree. The exact
+fragment is then reinserted into the local candidate. A missing, duplicate,
+unknown, or changed extension emits `PRESERVATION_EXTENSION_CHANGED` and blocks
+the plan.
 
 When the visible Markdown is a no-op, the candidate is the exact source
 Storage bytes. For an edited document the output has candidate Storage,

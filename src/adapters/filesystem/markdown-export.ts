@@ -1,9 +1,9 @@
 import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
-import { convertStorageToMarkdown, type MarkdownAttachmentReference, type StorageAnnotation, type StorageRenderedBlock } from "../../core/markdown/storage-to-markdown.js";
+import { convertStorageToMarkdown, type MarkdownAttachmentReference, type StorageAnnotation, type StorageOpaqueBlock, type StorageRenderedBlock } from "../../core/markdown/storage-to-markdown.js";
 import { stringifyJson } from "../../core/json.js";
 import { sha256 } from "../../core/markdown/markdown-storage-profile.js";
-import { buildPreservationBaseline, linkAnnotationsToBlocks, pageAttributesSchemaVersion } from "../../core/markdown/preservation.js";
+import { buildPreservationBaseline, buildPreservationInlineRanges, linkAnnotationsToBlocks, pageAttributesSchemaVersion, type PreservationOpaqueExtension } from "../../core/markdown/preservation.js";
 import { exportMarkdownFailure, type ExportMarkdownInput } from "../../core/workflows/export-markdown.js";
 import type { Diagnostic, MarkdownExportCounts, WorkflowExecutionEnvelope } from "../../core/types.js";
 import { planSnapshotOutput, type SnapshotWriterPlan } from "./snapshot-writer.js";
@@ -23,6 +23,7 @@ interface SnapshotPage {
 interface PageAttributeSidecar {
   readonly attributeCount: number;
   readonly content: string;
+  readonly markdown: string;
   readonly sha256: string;
 }
 
@@ -90,12 +91,12 @@ export async function exportSnapshotAsMarkdown(input: ExportMarkdownInput): Prom
         }]);
       }
       pageDiagnostics.push(...converted.diagnostics);
-      const attributeSidecar = createPageAttributeSidecar(page, converted.markdown, converted.annotations, converted.renderedBlocks);
+      const attributeSidecar = createPageAttributeSidecar(page, converted.markdown, converted.annotations, converted.opaqueBlocks, converted.renderedBlocks);
       for (const attachment of source.value.attachmentArtifactsByPageId.get(page.pageId) ?? []) {
         await writer.copyAttachment(page.pageId, attachment);
         counts.attachmentsCopied += 1;
       }
-      await writer.writePage(page, pageMarkdown(page, converted.markdown, attributeSidecar), attributeSidecar, pageDiagnostics);
+      await writer.writePage(page, pageMarkdown(page, attributeSidecar.markdown, attributeSidecar), attributeSidecar, pageDiagnostics);
       counts.pagesConverted += 1;
       counts.attributesPreserved += attributeSidecar.attributeCount;
       if (pageDiagnostics.some((diagnostic) => diagnostic.severity === "warning")) counts.pagesWithWarnings += 1;
@@ -445,26 +446,47 @@ function createPageAttributeSidecar(
   page: SnapshotPage,
   markdown: string,
   annotations: readonly StorageAnnotation[],
+  opaqueBlocks: readonly StorageOpaqueBlock[],
   renderedBlocks: readonly StorageRenderedBlock[],
 ): PageAttributeSidecar {
-  const blocks = buildPreservationBaseline(page.pageId, renderedBlocks);
+  const provisionalBlocks = buildPreservationBaseline(page.pageId, renderedBlocks);
+  const extensions: PreservationOpaqueExtension[] = opaqueBlocks.map((opaque) => {
+    const block = provisionalBlocks.find((candidate) => candidate.storagePath === opaque.storagePath);
+    if (block === undefined) throw new Error("An opaque extension has no top-level preservation block.");
+    return {
+      blockKey: block.blockKey,
+      kind: opaque.kind,
+      label: opaque.label,
+      storagePath: opaque.storagePath,
+      storageFragment: opaque.storageSubtree,
+      storageFragmentSha256: sha256(opaque.storageSubtree),
+    };
+  });
+  const extensionKeyByPlaceholder = new Map(opaqueBlocks.map((opaque, index) => [opaque.placeholder, extensions[index]?.blockKey]));
+  const replaceExtensionPlaceholders = (value: string): string => [...extensionKeyByPlaceholder.entries()].reduce((output, [placeholder, blockKey]) => blockKey === undefined ? output : output.replaceAll(placeholder, blockKey), value);
+  const finalMarkdown = replaceExtensionPlaceholders(markdown);
+  const blocks = buildPreservationBaseline(page.pageId, renderedBlocks.map((block) => ({ ...block, markdown: replaceExtensionPlaceholders(block.markdown) })));
   const linkedAnnotations = linkAnnotationsToBlocks(annotations, blocks);
+  const inlineRanges = buildPreservationInlineRanges(page.storage, linkedAnnotations, blocks);
   const content = `${stringifyJson({
     schemaVersion: pageAttributesSchemaVersion,
     pageId: page.pageId,
     source: {
       storageSha256: sha256(page.storage),
       ...(page.version === undefined ? {} : { version: page.version }),
-      markdownBodySha256: sha256(markdown),
+      markdownBodySha256: sha256(finalMarkdown),
       mappingProfile: "miku-confluence.markdown-block-map/v1",
     },
     blocks,
+    extensions,
+    inlineRanges,
     annotations: linkedAnnotations,
   })}\n`;
   return {
     content,
     sha256: sha256(content),
-    attributeCount: linkedAnnotations.reduce((count, annotation) => count + Object.keys(annotation.opaqueIdentifiers ?? {}).length + Object.keys(annotation.presentation ?? {}).length, 0),
+    markdown: finalMarkdown,
+    attributeCount: extensions.length + linkedAnnotations.reduce((count, annotation) => count + Object.keys(annotation.opaqueIdentifiers ?? {}).length + Object.keys(annotation.presentation ?? {}).length, 0),
   };
 }
 

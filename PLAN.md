@@ -988,8 +988,28 @@ Phase 22.1（read-only preservation）は完了した。
   unknown/duplicate style、nested/inline属性、opaque IDはblockし、preserving planは
   `applyEligible: false`で現行applyに受理させない。visible no-opはsource Storageを
   byte-for-byte保持する。
-- [ ] Phase 22.2b-2以降でexact inline range、opaque extension、fake-transport applyの順に
-  救済を広げる。opaque IDのlive characterizationは別途明示承認後とする。
+- [x] Phase 22.2b-2でv3 sidecarにinline text/range baselineを追加し、unique mapped
+  block内のexact rangeだけへtyped `color`、`background-color`、`font-size`、
+  `data-font-size`をlocal review candidateとして復元する。rangeをまたぐ編集、
+  repeated range、nested source markupは`PRESERVATION_INLINE_MAPPING_LOST`でblockする。
+  preserving planは引き続き`applyEligible: false`である。
+- [x] Phase 22.2cでv4 sidecarへtop-level macro/table/storage fragmentを追加し、
+  `confluence-extension`の固定grammar、sidecar digest、source fragment、unique placementを
+  全て再検証してunchanged fragmentだけをlocal candidateへ再挿入する。改変・重複・欠落は
+  `PRESERVATION_EXTENSION_CHANGED`でblockする。
+- [x] Phase 22.2dでpreserving review planをartifact digest付きで読み直し、adapter内部の
+  fake portだけへpre-read、one PUT、post-readを実装した。opaque fragmentは
+  `xml-serializer-exact/v1`でcandidate位置と重複数を検証し、差異を
+  `PRESERVATION_POSTCONDITION_DIVERGENCE`としてunresolvedにする。public CLIの
+  applyはplan schemaを引き続き拒否し、live write経路は増やさない。
+- [x] Phase 22.2eの最初のtargeted live characterizationとして、利用者指定scratch page
+  `786445`へUUID形式`ac:macro-id`付き`info` macroを一件だけ追加し、version 2→3の
+  root-only再取得でcandidate Storageとのbyte-identicalを確認した。v4 Markdown exportは
+  macroをextension、IDをannotationとして再捕捉し、no-op preserving prepareも成功した。
+  この結果は当該tenantのmacro classだけのevidenceであり、opaque IDの一般的な書込み許可や
+  public preserving applyは追加しない。
+- [ ] 他のopaque identifier / normalization classは、必要になった時点で別途明示承認した
+  scratch-page probeとして扱う。
 
 既存pageとのID mappingによるupdate/sync、attachment uploadとreference remap、
 server normalizationの詳細なimport policyはPhase 22以降に分離する。create-only importの

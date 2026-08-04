@@ -5,8 +5,10 @@
 This document fixes the Phase 22.2 design and records its staged
 implementation. Phase 22.2a is implemented: export writes a v2 baseline block
 map and `page.inspect-markdown-preservation` verifies it locally. Phase
-22.2b-1 is also implemented as a review-only candidate builder for a small
-typed block-presentation subset. Neither phase makes front matter or
+22.2b-1 is implemented as a review-only candidate builder for a small typed
+block-presentation subset. Phase 22.2b-2 adds a v3 sidecar inline-range
+baseline, and Phase 22.2c adds v4 sidecar opaque fragments. Both remain
+review-only. Neither phase makes front matter or
 `page.attributes.json` direct Storage-write input.
 
 The design extends, rather than weakens, the safety boundary in
@@ -90,10 +92,10 @@ pages/<pageId>/
 `page.md` has only the existing `mikuConfluence` front matter pointer. The
 future sidecar revision records the normalized `M0` block model required for
 mapping, so an untouched copy of the full Markdown file is not required beside
-the working file. The current v2 sidecar retains the existing v1
-`confluence-storage` fallback while Phase 22.2a is mapping-only. Phase 22.2c
-will replace that noisy form with the compact extension reference defined below
-and store the raw fragment only in the sidecar.
+the working file. The current v4 sidecar renders top-level opaque Storage as a
+compact extension and stores its fragment only in the sidecar. Nested
+unsupported content retains the existing v1 `confluence-storage` fallback;
+that fallback is intentionally outside the 22.2c rescue subset.
 
 `M0` and `Mw` body trees exclude both the front matter and the first H1 document
 envelope. The existing title rule remains: after front matter, the first H1 is
@@ -110,7 +112,7 @@ The default format MUST NOT add a hidden comment or identifier to every
 heading, paragraph, list item, or table cell. Such markers would make copied
 Markdown noisy and would be easy for formatters to move or delete.
 
-The only Confluence-specific syntax allowed in a future compact-extension
+The only Confluence-specific syntax allowed in a compact-extension
 `page.md` is:
 
 - the one document-level `mikuConfluence` front matter mapping; and
@@ -156,13 +158,15 @@ Confluence request.
 
 ## Sidecar revision
 
-The v1 sidecar stored only `storagePath` annotations. Phase 22.2a implements
-the v2 schema with a digest-bound top-level block map. Nested block and inline
-mapping, raw fragments, and preservation-item keys remain later slices:
+The v1 sidecar stored only `storagePath` annotations. Phase 22.2a implemented
+the v2 schema with a digest-bound top-level block map. Phase 22.2b-2 advances
+the generated sidecar to v3 and adds exact inline-range evidence for the typed
+inline subset. Phase 22.2c advances it to v4, adding top-level raw fragments
+and compact opaque extension keys; nested block mapping remains a later slice:
 
 ```json
 {
-  "schemaVersion": "miku-confluence.markdown-page-attributes/v2",
+  "schemaVersion": "miku-confluence.markdown-page-attributes/v4",
   "pageId": "229480",
   "source": {
     "version": 7,
@@ -186,11 +190,34 @@ mapping, raw fragments, and preservation-item keys remain later slices:
         "occurrence": 1
       },
     }
+  ],
+  "extensions": [
+    {
+      "blockKey": "b-<deterministic digest>",
+      "kind": "structured-macro",
+      "label": "info",
+      "storagePath": "$.children[5]",
+      "storageFragment": "<ac:structured-macro .../>",
+      "storageFragmentSha256": "<digest>"
+    }
+  ],
+  "inlineRanges": [
+    {
+      "itemKey": "i-<deterministic digest>",
+      "attribute": "color",
+      "blockKey": "b-<deterministic digest>",
+      "normalizedInlinePath": "$.blocks[4].inlineSource.children[1]",
+      "sourceRange": { "start": 7, "end": 13 },
+      "sourceText": "coloured",
+      "sourceTextSha256": "<digest>",
+      "sourceTextOccurrenceCount": 1,
+      "storagePath": "$.children[4].children[1]"
+    }
   ]
 }
 ```
 
-Normative requirements for the later schema are:
+Normative requirements for the v4 schema are:
 
 - `blockKey` is generated deterministically from the export, but is not a
   Confluence content ID and is never sent to Confluence. It appears in
@@ -208,21 +235,18 @@ Normative requirements for the later schema are:
   selectors.
 - neighbor and parent keys provide structural context. They are not used alone
   to guess a match.
-- raw Storage fragments will be included in the sidecar only for explicit
-  extension blocks or a reviewed unsupported attribute set. Arbitrary page XML
-  is not promoted to a writable Markdown syntax.
-- a future raw fragment is the exact UTF-8 serialization stored in the sidecar
-  by the exporter. Its hash is byte-based. It is not claimed to be an original
-  byte slice of `X0`; source-to-fragment structural equivalence is established
-  when the export is created.
+- v4 raw Storage fragments are included only for generated top-level extension
+  blocks. Arbitrary page XML is not promoted to a writable Markdown syntax.
+- a v4 fragment is the exact UTF-8 serialization stored in the sidecar by the
+  exporter. Its hash is byte-based. It is not claimed to be an original byte
+  slice of `X0`; source-to-fragment structural equivalence is rechecked before
+  candidate creation.
 - the sidecar and every raw fragment are covered by the front matter digest and
   later immutable plan digest.
-- a later preservation-entry revision will add an `itemKey` and canonical item
-  digest. The `itemKey` is derived from its `blockKey`, preservation class,
-  source selector, attribute name where applicable, and source-value digest.
-  Inline items also record their normalized baseline inline path and exact
-  normalized-text range; the path or character offsets alone never establish a
-  match.
+- v3 inline items have an `itemKey` derived from their `blockKey`, source
+  selector, attribute name, source value, and exact source text digest. They
+  record a normalized baseline inline path and exact normalized-text range; the
+  path or character offsets alone never establish a match.
 
 ## Provenance and stale detection
 
@@ -330,7 +354,7 @@ Values are parsed through an allowlisted typed model. Conflicting declarations,
 unknown units, multiple arbitrary style declarations, CSS functions, URLs, or
 unreviewed attributes are not copied into candidate Storage.
 
-#### Phase 22.2b-1 implementation boundary
+#### Phase 22.2b implementation boundary
 
 The first candidate-builder slice accepts only `text-align` (`left`, `center`,
 `right`, `justify`) and non-negative `margin-left` values in px, limited to
@@ -347,10 +371,27 @@ The profile is selected by an explicit `preservationProfile` input to
 visible no-op instead retains `X0` byte-for-byte and needs no reconstruction.
 This is local review evidence, not a write capability.
 
+Phase 22.2d adds a test-only adapter apply path, invoked only with an injected
+fake API port. It validates the immutable preserving plan and all artifact
+digests, then performs pre-read → one fake PUT → post-read. It checks each
+`preserved-exact` opaque extension at its final candidate `targetStoragePath`.
+The current explicit server-normalization rule is
+`xml-serializer-exact/v1`: the parsed-and-serialized top-level fragment must
+be unchanged at that position, and its digest must occur exactly as many times
+as required. Missing, relocated, duplicated, or changed fragments produce
+`PRESERVATION_POSTCONDITION_DIVERGENCE` and an `unresolved` attempt. This path
+is neither a runtime export nor a CLI command; the ordinary apply Workflow
+continues to reject preserving review plans.
+
 `color`, `background-color`, `font-size`, `data-font-size`, underline, and all
-other inline or nested presentation remain outside 22.2b-1. They require the
-exact inline-range baseline described below; they are blocked rather than
-extended to edited text.
+other inline or nested presentation were outside 22.2b-1. Phase 22.2b-2 now
+restores `color`, `background-color`, `font-size`, and `data-font-size` only
+when an unchanged source range occurs exactly once in a uniquely mapped
+compatible `p` or heading. A direct `data-font-size` may be restored to its
+unchanged complete element range. Nested elements, repeated ranges, whitespace
+normalization, range-boundary edits, unknown values, underline, and all other
+inline/nested presentation remain blocked rather than being extended to edited
+text.
 
 ### Opaque identifiers
 
@@ -508,8 +549,28 @@ digest-bound preservation expectation:
 - missing, relocated, duplicated, or changed required items make the attempt
   `unresolved`, never successful with a warning.
 
-`Ma` and the accepted sidecar are new artifacts. They never overwrite `Mw` or
+The fake-port slice writes `remote-before.storage.xml`, raw
+`accepted.storage.xml`, and `preservation-postcondition.json`; it does not
+generate `Ma` or an accepted sidecar. Those artifacts remain required before a
+future public preserving apply capability, and must never overwrite `Mw` or
 `A0`.
+
+### Phase 22.2e live characterization evidence
+
+On 2026-08-04, the operator-designated scratch page `786445` on the configured
+tenant was used for one tightly scoped API v2 update. The version-2 Storage
+body retained its existing test paragraphs and added one `info` structured
+macro with a UUID-form `ac:macro-id`. A root-only re-read at version 3 returned
+Storage byte-identical to the reviewed candidate. The macro and the supplied
+identifier were unchanged. A local v4 Markdown export then recorded the macro
+as a `confluence-extension` and the identifier as an `ac:macro-id` annotation;
+an unchanged preserving prepare was a no-op.
+
+This is characterization evidence for that macro class on that tenant only.
+It does not make opaque identifiers generally writable, does not relax
+`PRESERVATION_IDENTIFIER_UNVERIFIED`, and does not expose a live preserving
+apply route. Other identifier classes and server normalizations need their own
+separately approved scratch-page probes.
 
 ## Diagnostic classes
 
@@ -542,17 +603,25 @@ Implementation follows separately reviewable slices:
    prepare mode rechecks source styles and reconstructs direct top-level
    `text-align`/`margin-left` into local candidate, projection, mapping, and
    ledger artifacts. It is review-only and cannot be applied.
-3. **22.2b-2 — exact inline presentation:** add inline AST/range baseline and
-   then color, background, font-size, and element-scoped typography only for
-   exact eligible ranges.
-4. **22.2c — opaque extension preservation:** reinsert unchanged macros and
-   complex tables, with payload/placement tamper rejection.
-5. **22.2d — fake-transport apply:** extend update plan/apply postconditions;
-   retain one-PUT/no-retry behavior. No live write.
-6. **22.2e — targeted live characterization:** only after separate human
-   authorization, probe each opaque identifier and normalization class on a
-   designated scratch page. Findings update the typed policy before any class
-   becomes writable.
+3. **22.2b-2 — exact inline presentation (implemented):** v3 sidecars add
+   inline-range baseline evidence; a review-only candidate restores typed
+   `color`, `background-color`, `font-size`, and `data-font-size` only for
+   exact eligible ranges. Range-boundary edits fail closed.
+4. **22.2c — opaque extension preservation (implemented):** v4 sidecars hold
+   top-level macro/table/storage fragments; generated compact extension blocks
+   select them by `blockKey`. Candidate preparation requires exact grammar,
+   payload, source-fragment, and placement matches before reinsertion.
+5. **22.2d — fake-transport apply (implemented):** an adapter-internal,
+   test-only port validates preserving-plan artifacts, performs one fake PUT,
+   and re-reads the page. `xml-serializer-exact/v1` verifies opaque fragments'
+   location and multiplicity; divergence is unresolved. No live write path is
+   added.
+6. **22.2e — targeted live characterization (partially implemented):** after
+   separate human authorization, one `info` macro with UUID-form
+   `ac:macro-id` was probed on the designated scratch page and re-read
+   byte-identically. Other opaque identifier and normalization classes remain
+   separately approved probes; no class becomes writable from this evidence
+   alone.
 
 ## Required fixtures and acceptance cases
 
@@ -577,7 +646,9 @@ cover at least:
     drift, and Storage-digest drift all block before candidate generation;
 11. fake accepted Storage missing a required attribute produces unresolved
     postcondition divergence; and
-12. no fixture or normal test contacts a Confluence site.
+12. a fake re-read that changes, relocates, or duplicates an opaque extension
+    produces `PRESERVATION_POSTCONDITION_DIVERGENCE`; and
+13. no fixture or normal test contacts a Confluence site.
 
 ## Non-goals
 
