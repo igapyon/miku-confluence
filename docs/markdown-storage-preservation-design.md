@@ -583,6 +583,14 @@ annotation, and a preservation-profile prepare completed as a diagnostics-free
 evidence; it does not enable a public preserving apply route or a general
 opaque-identifier write allowlist.
 
+Also on 2026-08-05, a separately approved top-level task-list probe added one
+container with two tasks to the same scratch page. The version-6 to version-7
+independent re-read preserved the candidate byte-identically: the container ID,
+each task ID/UUID pair, task order, completion states, top-level location, and
+multiplicity all matched. This is evidence for this tenant and task-list class
+only. It does not allow a public preserving apply route, a general opaque-ID
+write allowlist, or a serializer-normalization allowlist.
+
 ## Diagnostic classes
 
 The implementation will reserve stable diagnostics for at least:
@@ -654,6 +662,11 @@ Implementation follows separately reviewable slices:
    duplicated task identities, and unallowlisted state/content differences.
    It performs no Confluence request; a future live probe still requires a
    separately approved scratch page, exact fragment, and one PUT.
+10. **22.2e-2d — live task-list characterization (completed):** the separately
+    approved task-list probe on scratch page `786445` was accepted
+    byte-identically at version 7. The evidence is limited to this tenant and
+    task-list class; it adds no public live apply route or general identifier /
+    normalization allowance.
 
 ## Required fixtures and acceptance cases
 

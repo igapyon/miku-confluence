@@ -22,11 +22,19 @@ if (!catalog.operations.some((operation) => operation.name === "page.prepare-mar
 if (!catalog.operations.some((operation) => operation.name === "page.apply-markdown-create" && operation.executable === true && operation.requiredPermission === "CREATE")) {
   throw new Error("Runtime smoke did not expose the guarded Markdown create workflow.");
 }
+if (!catalog.operations.some((operation) => operation.name === "article.prepare-confluence-create" && operation.executable === true && operation.requiredPermission === "READ")) {
+  throw new Error("Runtime smoke did not expose the local article create prepare workflow.");
+}
 if (!catalog.operations.some((operation) => operation.name === "snapshot.prepare-import" && operation.executable === true && operation.requiredPermission === "READ")) {
   throw new Error("Runtime smoke did not expose the snapshot import prepare workflow.");
 }
 if (!catalog.operations.some((operation) => operation.name === "snapshot.apply-import" && operation.executable === true && operation.requiredPermission === "CREATE")) {
   throw new Error("Runtime smoke did not expose the guarded snapshot import apply workflow.");
+}
+
+const codeMacroProbe = runtime.prepareCodeMacroProbe("", "ts", "const answer = 42;\n");
+if (codeMacroProbe.ok !== true || codeMacroProbe.value.expected.language !== "javascript") {
+  throw new Error("Runtime smoke could not prepare the local Code Block macro candidate.");
 }
 
 const dryRun = await runtime.runExportSubtree(
@@ -116,6 +124,18 @@ if (parsedApplyCreate.ok !== true) throw new Error("Runtime smoke could not pars
 const applyCreateDryRun = runtime.applyMarkdownCreateDryRun(parsedApplyCreate.value);
 if (applyCreateDryRun.success !== true || applyCreateDryRun.dryRun !== true || applyCreateDryRun.plan?.outputDirectory !== "workplace/create-attempt") {
   throw new Error("Runtime smoke Markdown create apply workflow dry-run contract failed.");
+}
+
+const parsedArticlePrepare = runtime.parsePrepareArticleConfluenceCreateInput({
+  spaceId: "456",
+  parentPageId: "100",
+  articleMarkdownPath: "workplace/article.md",
+  outputDirectory: "workplace/article-plan",
+});
+if (parsedArticlePrepare.ok !== true) throw new Error("Runtime smoke could not parse the article create prepare input.");
+const articlePrepareDryRun = runtime.prepareArticleConfluenceCreateDryRun(parsedArticlePrepare.value);
+if (articlePrepareDryRun.success !== true || articlePrepareDryRun.dryRun !== true || articlePrepareDryRun.plan?.outputDirectory !== "workplace/article-plan") {
+  throw new Error("Runtime smoke article create prepare workflow dry-run contract failed.");
 }
 
 const parsedPrepareImport = runtime.parsePrepareSnapshotImportInput({

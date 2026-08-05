@@ -31,7 +31,7 @@ describe("CLI", () => {
     const versionErr = new StringWritable();
     const versionCode = await main(["node", "miku-confluence", "--version"], stdinFrom(""), versionOut, versionErr);
     expect(versionCode).toBe(0);
-    expect(versionOut.value).toBe("0.4.0\n");
+    expect(versionOut.value).toBe("0.4.1\n");
     expect(versionErr.value).toBe("");
 
     const helpOut = new StringWritable();
@@ -103,6 +103,21 @@ describe("CLI", () => {
     });
     expect(exportOperation).not.toHaveProperty("inputSchema");
     expect(exportOperation).not.toHaveProperty("sourceParameters");
+  });
+
+  it("dry-runs article create preparation without reading the article or configuration", async () => {
+    const stdout = new StringWritable();
+    const stderr = new StringWritable();
+    const code = await main(
+      ["node", "miku-confluence", "call", "article.prepare-confluence-create", "--allow", "READ", "--dry-run"],
+      stdinFrom('{"spaceId":"456","parentPageId":"123","articleMarkdownPath":"article.md","outputDirectory":"output"}'),
+      stdout,
+      stderr,
+    );
+
+    expect(code).toBe(0);
+    expect(stderr.value).toBe("");
+    expect(JSON.parse(stdout.value)).toMatchObject({ operation: "article.prepare-confluence-create", success: true, dryRun: true });
   });
 
   it("creates a values-empty .env template only when absent", async () => {

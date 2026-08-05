@@ -46,11 +46,15 @@ Read in this order:
   background design study for canonical Storage XML, reviewed Markdown edits,
   guarded PUT, and post-update verification; its Phase 15 representation
   questions are resolved by the normative writable profile above
+- [Markdown article import profile](markdown-article-import-profile.md) —
+  proposed, versioned opt-in profile for Issue #12; its initial local-only
+  slice is intentionally separate from the existing writable profile
 
 Machine-readable contract schemas are in [`schemas/`](schemas/), including the
 input contracts for `page.prepare-markdown-update`, `page.apply-markdown-update`,
 `page.prepare-markdown-create`, `page.apply-markdown-create`,
 `snapshot.prepare-import`, `snapshot.apply-import`,
+`article.prepare-confluence-create` and its local-only article-create plan,
 `page.inspect-markdown-preservation`, and the v2
 `markdown-page-attributes` sidecar. Minimal
 implementation-independent examples are in

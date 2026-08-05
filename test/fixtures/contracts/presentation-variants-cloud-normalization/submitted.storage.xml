@@ -1,0 +1,48 @@
+<h1>3. 文字サイズ・色・配置</h1>
+<h2>3.1 文字サイズ</h2>
+<p>標準サイズ（属性なし）</p>
+<p data-font-size="small"><code>data-font-size="small"</code>: 小さい文字</p>
+<p data-font-size="large"><code>data-font-size="large"</code>: 大きい文字（サーバー正規化確認用）</p>
+<p><small><code>small</code>要素による小さい文字</small></p>
+<p><big><code>big</code>要素による大きい文字</big></p>
+<p><span style="font-size: 10px;"><code>10px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 12px;"><code>12px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 14px;"><code>14px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 18px;"><code>18px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 24px;"><code>24px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 32px;"><code>32px</code>: フォントサイズ</span></p>
+<h2>3.2 文字色</h2>
+<p><code>rgb(23,43,77)</code>: <span style="color: rgb(23,43,77);">濃いグレー</span></p>
+<p><code>rgb(107,119,140)</code>: <span style="color: rgb(107,119,140);">グレー</span></p>
+<p><code>rgb(255,86,48)</code>: <span style="color: rgb(255,86,48);">赤</span></p>
+<p><code>rgb(255,171,0)</code>: <span style="color: rgb(255,171,0);">黄</span></p>
+<p><code>rgb(54,179,126)</code>: <span style="color: rgb(54,179,126);">緑</span></p>
+<p><code>rgb(0,184,217)</code>: <span style="color: rgb(0,184,217);">青緑</span></p>
+<p><code>rgb(76,154,255)</code>: <span style="color: rgb(76,154,255);">青</span></p>
+<p><code>rgb(101,84,192)</code>: <span style="color: rgb(101,84,192);">紫</span></p>
+<p><code>rgb(227,73,53)</code>: <span style="color: rgb(227,73,53);">マゼンタ系</span></p>
+<h2>3.3 背景色</h2>
+<p><code>rgb(235,236,240)</code>: <span style="background-color: rgb(235,236,240);">グレー背景</span></p>
+<p><code>rgb(255,235,230)</code>: <span style="background-color: rgb(255,235,230);">赤背景</span></p>
+<p><code>rgb(255,250,230)</code>: <span style="background-color: rgb(255,250,230);">黄背景</span></p>
+<p><code>rgb(227,252,239)</code>: <span style="background-color: rgb(227,252,239);">緑背景</span></p>
+<p><code>rgb(222,235,255)</code>: <span style="background-color: rgb(222,235,255);">青背景</span></p>
+<p><code>rgb(234,230,255)</code>: <span style="background-color: rgb(234,230,255);">紫背景</span></p>
+<p><code>rgb(253,208,236)</code>: <span style="background-color: rgb(253,208,236);">マゼンタ背景</span></p>
+<h2>3.4 文字色と背景色の組み合わせ</h2>
+<p><span style="color: rgb(255,86,48); background-color: rgb(255,235,230);">赤文字と赤背景</span></p>
+<p><span style="color: rgb(0,102,68); background-color: rgb(227,252,239);">緑文字と緑背景</span></p>
+<p><span style="color: rgb(7,71,166); background-color: rgb(222,235,255);">青文字と青背景</span></p>
+<p><span style="color: rgb(64,50,148); background-color: rgb(234,230,255);">紫文字と紫背景</span></p>
+<h2>3.5 段落配置</h2>
+<p style="text-align: left;">左寄せ（明示）</p>
+<p style="text-align: center;">中央寄せ</p>
+<p style="text-align: right;">右寄せ</p>
+<p style="text-align: justify;">均等配置の確認用テキストです。十分な長さを持つ段落として、Confluence Cloudがjustify指定を保持するか確認します。</p>
+<h2>3.6 インデント</h2>
+<p>インデント0（属性なし）</p>
+<p style="margin-left: 30.0px;">インデント1（30px）</p>
+<p style="margin-left: 60.0px;">インデント2（60px）</p>
+<p style="margin-left: 90.0px;">インデント3（90px）</p>
+<p style="margin-left: 120.0px;">インデント4（120px）</p>
+<p style="margin-left: 60.0px; text-align: center;">インデント2と中央寄せの組み合わせ</p>

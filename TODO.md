@@ -56,13 +56,24 @@ Update this section while working. Do not rewrite unrelated TODO items.
 - [x] Phase 22.2e-2a: table `ac:local-id`のappend-only local probe candidateとaccepted Storage分類器を実装し、byte-identical、ID再生成/除去、移動/重複、未許可normalizationをfake dataで検証する
 - [x] Phase 22.2e-2b: 利用者が明示承認したscratch page `786445`でtable `ac:local-id`を一件characterizeし、version 3→4のindependent re-readでbyte-identical保持を確認した。temporary probeのliteral separatorを除去後、version 6のroot-only exportとpreserving no-op prepareも成功した
 - [x] Phase 22.2e-2c: task-list container ID、task ID/UUID、順序、完了状態を対象に、append-only local probe candidateとaccepted Storage分類器を実装し、fake dataで保持・再生成・削除・順序変更・状態変更・移動/重複を検証する
+- [x] Phase 22.2e-2d: 利用者が明示承認したscratch page `786445`へtask listを一件だけ追加し、version 6→7の独立re-readでcontainer ID、task ID/UUID、順序、完了状態、位置、重複数が`preserved-byte-identical`であることを確認した。自動retryとcleanupは行っていない
 - [x] 2026-08-05保守: update/create/preserving/snapshot-import plan生成のatomic artifact writerを共通化し、path境界・digest・JSON・finalize/abort/競合を回帰検証した。shared CI/Release upliftはproduct-owner方針未承認のためdeferred。`npm test`（161 tests）、build、CLI/bundle/runtime smoke、package checkが成功した
 - [x] 2026-08-05 AI agent向けCLI発見性: root/subcommandの`--help`、`operations list --summary`、`operations list`→`operations describe`→`call --dry-run`→明示承認済みwriteの導線を実装した。stdin JSON・権限・stream/exit code・`--version`契約を明示し、CLI/bundleの回帰テストで固定した。`npm test`（163 tests）、build、CLI/bundle/runtime smoke、package checkが成功した
-- [ ] 必要に応じ、task list、別macro class、serializer normalizationを、それぞれ別途明示承認したscratch-page probeでcharacterizeする
+- [ ] 必要に応じ、別macro class、serializer normalizationを、それぞれ別途明示承認したscratch-page probeでcharacterizeする
+- [x] Phase 23.1 / Issue #12: versioned opt-in Markdown article import profileのlocal-only `article.prepare-confluence-create`を実装し、restricted YAML front matter、title escaping、immutable artifact/plan、apply不可のdiagnostic、unsupported contentのfail-closedを検証する
+- [x] Phase 23.2 / Issue #12: separate top-levelのplain-text Markdown task listをlocal-only article candidateへ変換し、source digestからdeterministicにcontainer/task ID・UUIDを導出する。tenant固有evidenceの範囲に限定し、live apply・一般identifier allowlistは追加しない
+- [x] Phase 23.3a / Issue #12: documented Code Block macroのlocal candidateとaccepted Storage分類器を実装する。language付きfenced codeのarticle conversionやlive writeは、別途承認したscratch-page probeまでblockedのままとする
+- [x] Phase 23.3b / Issue #12: 明示承認済みscratch page `786445`でCode Block macroを一件だけlive characterizeした。page version 7→8の独立GETはlanguage/plain-text bodyを保ったが、`ac:macro-id`と`ac:schema-version="1"`の追加を伴う`preserved-semantically-normalized`となった。serializer allowlist、article language-code conversion、live applyは追加しない
+- [x] Phase 23.4 / Issue #12: relative PNG/JPEG/GIF/WebPを安全にresolve・signature確認・SHA-256 manifest化し、公式Confluence Cloud REST API v1 attachment createのmultipart request contractをlocal-onlyで実装した。fake transportでdigest再検証とsingle delegation/no-retryを確認し、v2 attachment read-backとremote duplicate preflightを12eの必須条件として固定した。catalog/apply/live uploadは追加していない
+- [x] Phase 23.5a / Issue #12: standalone relative image paragraphをdeterministic marker経由でmanifest-bound `<ac:image><ri:attachment …/></ac:image>`へ位置を保って変換し、candidate Storageとimage-candidates artifactをlocal-onlyで生成する。inline/list/table/code fenceの画像記法はfail-closed、apply/live uploadは追加していない
+- [x] Phase 23.5b-1 / Issue #12: v2 attachment listのpure classifierでremote filename duplicate preflight、exactly-one new ID/filename/media-type read-back、malformed/archived/mismatch/duplicateのfail-closedをfake dataで検証する。HTTP/apply/live uploadは追加していない
+- [x] Phase 23.5b-2a / Issue #12: fake port限定で、page create → exact page read-back → attachment duplicate preflight → one-shot v1 upload → v2 attachment read-back → final page read-backの順序を実装する。create後の失敗はpartial、create結果不明はunresolvedとし、retry/rollbackは行わない。filesystem attempt artifact、public apply/HTTP、live create/uploadは追加していない
+- [x] Phase 23.5b-2b / Issue #12: exact article create plan、元article/attachment source、manifest、image candidate、candidate Storage、transport contract digestをremote前に再検証し、fake port限定のguarded applyでcreated/partial/unresolved attempt artifactをatomicに記録する。task list、HTTP/public catalog/live create/uploadは追加していない
+- [ ] Phase 23.5b-2c / Issue #12: b-2bの検査を保ったまま、CREATE+UPDATE権限・destructive confirmation・reviewed v1 multipart HTTP portをpublic operationへ接続する。live create/uploadは別途、fresh targetと明示承認が必要。詳細は`docs/markdown-article-import-profile.md`を参照する
 
 ### Blockers
 
-- なし。Phase 22.2eで`info` macroの`ac:macro-id`、Phase 22.2e-2bでtop-level tableの`ac:local-id`を当該tenantのscratch pageでcharacterizeした。opaque identifier一般の書込み許可、public preserving apply、live import、existing-page sync、attachment upload、reference remapは着手しない。追加のidentifier probeは別途明示承認が必要である。
+- なし。Phase 22.2eで`info` macroの`ac:macro-id`、Phase 22.2e-2bでtop-level tableの`ac:local-id`、Phase 22.2e-2dでtask-list container/task ID/UUIDを当該tenantのscratch pageでcharacterizeした。opaque identifier一般の書込み許可、public preserving apply、live import、existing-page sync、attachment upload、reference remapは着手しない。別macro classまたはserializer normalizationの追加probeは別途明示承認が必要である。
 
 ### Retry Log
 

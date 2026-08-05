@@ -22,7 +22,7 @@ if (summary.view !== "summary" || !Array.isArray(summary.operations) || summary.
 }
 
 const runtime = await import(pathToFileURL(runtimeBundlePath).href);
-if (typeof runtime.listOperations !== "function" || typeof runtime.runApiOperation !== "function") {
+if (typeof runtime.listOperations !== "function" || typeof runtime.runApiOperation !== "function" || typeof runtime.runPrepareArticleConfluenceCreateWorkflow !== "function" || typeof runtime.prepareCodeMacroProbe !== "function") {
   throw new Error("Runtime bundle did not expose the documented API.");
 }
 const catalog = runtime.listOperations();

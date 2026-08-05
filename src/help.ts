@@ -31,6 +31,7 @@ export function helpText(): string {
     "page.prepare-markdown-update accepts an explicit preservation profile for local review-only candidate Storage; that profile cannot be applied yet.",
     "page.apply-markdown-update applies a reviewed digest-bound plan only with UPDATE permission and --confirm-destructive.",
     "page.apply-markdown-create creates one reviewed child page only with CREATE permission and --confirm-destructive.",
+    "article.prepare-confluence-create makes a local-only, immutable article create plan; it never contacts Confluence and cannot apply the plan yet.",
     "snapshot.prepare-import makes a local create-only plan from a complete Storage snapshot; it does not contact Confluence.",
     "snapshot.apply-import creates a reviewed snapshot subtree only with CREATE permission, a matching plan digest, and --confirm-destructive.",
     "config init creates a values-empty .env template only when it is absent; it never loads or overwrites the file.",
