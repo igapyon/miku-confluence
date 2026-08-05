@@ -85,7 +85,7 @@ export async function prepareArticleConfluenceCreate(input: PrepareArticleConflu
       {
         severity: "info",
         code: "ARTICLE_GUARDED_APPLY_READY",
-        message: "The reviewed article plan is eligible for the unregistered fake-port guarded apply boundary.",
+        message: "The reviewed article plan is eligible for the public guarded article apply boundary.",
         operation: operationName,
       },
     ];
@@ -188,7 +188,7 @@ async function writePlan(
         confirmation: "plan-digest",
         mutation: "create-with-attachments",
         requiredPermissions: ["CREATE", "UPDATE"],
-        surface: "unregistered-fake-port-only",
+        surface: "public-guarded-http-v1",
       }
       : {
         automaticRetry: false,

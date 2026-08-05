@@ -1,5 +1,6 @@
 import { createConfluenceAccessContext, parseConfiguredPermissions } from "./adapters/confluence-v2/access-context.js";
 import { createAttachmentDownloader } from "./adapters/confluence-v2/attachment-download.js";
+import { uploadArticleAttachment } from "./adapters/confluence-v2/article-attachment-upload.js";
 import { executeApiOperation } from "./adapters/confluence-v2/execute-operation.js";
 import type { FetchLike } from "./adapters/confluence-v2/http-client.js";
 import { nextPageUrl } from "./adapters/confluence-v2/pagination.js";
@@ -12,6 +13,8 @@ import { applyInspectedMarkdownUpdate, inspectMarkdownUpdateApply, type Markdown
 import { applyInspectedMarkdownCreate, inspectMarkdownCreateApply, type MarkdownCreateApiPort } from "./adapters/filesystem/markdown-create-apply.js";
 import { prepareMarkdownCreate } from "./adapters/filesystem/markdown-create-prepare.js";
 import { prepareArticleConfluenceCreate } from "./adapters/filesystem/article-import-prepare.js";
+import { applyInspectedArticleCreate, inspectArticleCreateApply } from "./adapters/filesystem/article-create-apply.js";
+import type { ArticleCreateOrchestrationPort } from "./adapters/filesystem/article-create-orchestration.js";
 import { applyInspectedSnapshotImport, inspectSnapshotImportApply, type SnapshotImportApiPort } from "./adapters/filesystem/snapshot-import-apply.js";
 import { prepareSnapshotImport } from "./adapters/filesystem/snapshot-import-prepare.js";
 import { confluenceV2OpenApiSource } from "./generated/confluence-v2-operations.js";
@@ -26,6 +29,7 @@ import { applyMarkdownUpdateDryRun, applyMarkdownUpdateFailure, parseApplyMarkdo
 import { applyMarkdownCreateDryRun, applyMarkdownCreateFailure, parseApplyMarkdownCreateInput } from "./core/workflows/apply-markdown-create.js";
 import { parsePrepareMarkdownCreateInput, prepareMarkdownCreateDryRun, prepareMarkdownCreateFailure } from "./core/workflows/prepare-markdown-create.js";
 import { parsePrepareArticleConfluenceCreateInput, prepareArticleConfluenceCreateDryRun, prepareArticleConfluenceCreateFailure } from "./core/workflows/prepare-article-confluence-create.js";
+import { applyArticleConfluenceCreateDryRun, applyArticleConfluenceCreateFailure, parseApplyArticleConfluenceCreateInput } from "./core/workflows/apply-article-confluence-create.js";
 import { applySnapshotImportDryRun, parseApplySnapshotImportInput, parsePrepareSnapshotImportInput, prepareSnapshotImportDryRun, snapshotImportFailure } from "./core/workflows/snapshot-import.js";
 import type { ConfluenceAccessContext, ConfluenceEnvironment } from "./adapters/confluence-v2/access-context.js";
 import type { ApiExecutionEnvelope, CatalogEntry, OperationFailureEnvelope, Permission, WorkflowExecutionEnvelope } from "./core/types.js";
@@ -306,6 +310,45 @@ export async function runPrepareArticleConfluenceCreateWorkflow(options: RunPrep
   return prepareArticleConfluenceCreate(parsed.value);
 }
 
+export interface RunApplyArticleConfluenceCreateOptions {
+  readonly callPermissions: ReadonlySet<Permission>;
+  readonly confirmDestructive?: boolean;
+  readonly dryRun: boolean;
+  readonly environment: ConfluenceEnvironment;
+  readonly fetch: FetchLike;
+  readonly input: unknown;
+  readonly requestTimeoutMs?: number;
+}
+
+/**
+ * Public, deliberately guarded boundary for a reviewed article create plan.
+ * The workflow needs CREATE for the page and UPDATE for the v1 attachment
+ * create endpoint. Its v2 reads are only pre/postconditions within that
+ * already-authorized mutation sequence.
+ */
+export async function runApplyArticleConfluenceCreateWorkflow(options: RunApplyArticleConfluenceCreateOptions): Promise<WorkflowExecutionEnvelope> {
+  const parsed = parseApplyArticleConfluenceCreateInput(options.input);
+  if (parsed.ok === false) return applyArticleConfluenceCreateFailure([parsed.diagnostic]);
+  if (!options.callPermissions.has("CREATE") || !options.callPermissions.has("UPDATE")) {
+    return applyArticleConfluenceCreateFailure([{ severity: "error", code: "PERMISSION_REQUIRED", message: "This article create requires both CREATE and UPDATE in the call-level permission set.", operation: "article.apply-confluence-create" }]);
+  }
+  if (options.dryRun) return applyArticleConfluenceCreateDryRun(parsed.value);
+  if (options.confirmDestructive !== true) {
+    return applyArticleConfluenceCreateFailure([{ severity: "error", code: "CONFIRMATION_REQUIRED", message: "This reviewed article create requires --confirm-destructive before the plan or configuration is read.", operation: "article.apply-confluence-create" }]);
+  }
+
+  const inspection = await inspectArticleCreateApply(parsed.value);
+  if (inspection.ok === false) return applyArticleConfluenceCreateFailure([inspection.diagnostic]);
+  const configuredPermissions = parseConfiguredPermissions(options.environment);
+  if (configuredPermissions.ok === false) return applyArticleConfluenceCreateFailure([configuredPermissions.diagnostic]);
+  if (!allowsPermission(configuredPermissions.value, options.callPermissions, "CREATE") || !allowsPermission(configuredPermissions.value, options.callPermissions, "UPDATE")) {
+    return applyArticleConfluenceCreateFailure([{ severity: "error", code: "PERMISSION_REQUIRED", message: "This article create requires both CREATE and UPDATE in the configured local permission set.", operation: "article.apply-confluence-create" }]);
+  }
+  const context = createConfluenceAccessContext(options.environment);
+  if (context.ok === false) return applyArticleConfluenceCreateFailure([context.diagnostic]);
+  return applyInspectedArticleCreate(inspection.value, articleCreateApiPort(context.value, options));
+}
+
 export async function runPrepareMarkdownCreateWorkflow(options: RunPrepareMarkdownCreateOptions): Promise<WorkflowExecutionEnvelope> {
   const parsed = parsePrepareMarkdownCreateInput(options.input);
   if (parsed.ok === false) return prepareMarkdownCreateFailure([parsed.diagnostic]);
@@ -395,6 +438,35 @@ export async function runApplyMarkdownCreateWorkflow(options: RunApplyMarkdownCr
   const context = createConfluenceAccessContext(options.environment);
   if (context.ok === false) return applyMarkdownCreateFailure([context.diagnostic]);
   return applyInspectedMarkdownCreate(inspection.value, markdownCreateApiPort(context.value, options));
+}
+
+function articleCreateApiPort(context: ConfluenceAccessContext, options: RunApplyArticleConfluenceCreateOptions): ArticleCreateOrchestrationPort {
+  const execute = async (operationName: "api.v2.createPage" | "api.v2.getPageAttachments" | "api.v2.getPageById", input: unknown) => {
+    const definition = findApiOperationDefinition(operationName);
+    if (definition === undefined) throw new Error(`Unknown API operation: ${operationName}`);
+    // The public entry point requires CREATE+UPDATE. These v2 reads are only
+    // immutable-plan pre/postconditions; they are not separately callable.
+    const effectiveContext = definition.policy.requiredPermission === "READ"
+      ? { ...context, allowedPermissions: new Set([...context.allowedPermissions, "READ" as const]) }
+      : context;
+    return executeApiOperation(
+      effectiveContext,
+      definition.metadata,
+      definition.policy,
+      input,
+      options.requestTimeoutMs === undefined ? { fetch: options.fetch } : { fetch: options.fetch, requestTimeoutMs: options.requestTimeoutMs },
+    );
+  };
+  return {
+    createPage: (input) => execute("api.v2.createPage", input),
+    getPageAttachments: (pageId) => execute("api.v2.getPageAttachments", { path: { id: pageId }, query: { status: ["current"] } }),
+    getPageById: (pageId) => execute("api.v2.getPageById", { path: { id: pageId }, query: { "body-format": "storage" } }),
+    uploadAttachment: (request) => uploadArticleAttachment(
+      context,
+      request,
+      options.requestTimeoutMs === undefined ? { fetch: options.fetch } : { fetch: options.fetch, requestTimeoutMs: options.requestTimeoutMs },
+    ),
+  };
 }
 
 function markdownCreateApiPort(context: ConfluenceAccessContext, options: RunApplyMarkdownCreateOptions): MarkdownCreateApiPort {

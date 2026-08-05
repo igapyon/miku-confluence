@@ -24,7 +24,7 @@ describe("article prepare Confluence create workflow", () => {
         target: { spaceId: "456", parentPageId: "123", status: "current", title: "Article [literal] and `inline code`" },
         source: { metadata: { author: "Mikuku" } },
         assessment: { action: "prepared", applyEligible: true, blockerCount: 0 },
-        safety: { mutation: "create-with-attachments", automaticRetry: false, automaticRollback: false, confirmation: "plan-digest", requiredPermissions: ["CREATE", "UPDATE"], surface: "unregistered-fake-port-only" },
+        safety: { mutation: "create-with-attachments", automaticRetry: false, automaticRollback: false, confirmation: "plan-digest", requiredPermissions: ["CREATE", "UPDATE"], surface: "public-guarded-http-v1" },
       });
       expect(plan.planDigest.value).toMatch(/^[a-f0-9]{64}$/u);
       expect(plan.planDigest).toMatchObject({ algorithm: "sha256", canonicalization: "RFC8785" });

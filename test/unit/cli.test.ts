@@ -31,7 +31,7 @@ describe("CLI", () => {
     const versionErr = new StringWritable();
     const versionCode = await main(["node", "miku-confluence", "--version"], stdinFrom(""), versionOut, versionErr);
     expect(versionCode).toBe(0);
-    expect(versionOut.value).toBe("0.4.1\n");
+    expect(versionOut.value).toBe("0.4.2\n");
     expect(versionErr.value).toBe("");
 
     const helpOut = new StringWritable();
@@ -118,6 +118,24 @@ describe("CLI", () => {
     expect(code).toBe(0);
     expect(stderr.value).toBe("");
     expect(JSON.parse(stdout.value)).toMatchObject({ operation: "article.prepare-confluence-create", success: true, dryRun: true });
+  });
+
+  it("dry-runs public article apply only with both declared mutation permissions", async () => {
+    let fetchCalls = 0;
+    const stdout = new StringWritable();
+    const stderr = new StringWritable();
+    const code = await main(
+      ["node", "miku-confluence", "call", "article.apply-confluence-create", "--allow", "CREATE,UPDATE", "--dry-run"],
+      stdinFrom('{"planDirectory":"workplace/plan","expectedPlanDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attemptDirectory":"workplace/attempt","articleMarkdownPath":"article.md"}'),
+      stdout,
+      stderr,
+      { environment: {}, fetch: async () => { fetchCalls += 1; throw new Error("article apply dry-run must not fetch"); } },
+    );
+
+    expect(code).toBe(0);
+    expect(stderr.value).toBe("");
+    expect(fetchCalls).toBe(0);
+    expect(JSON.parse(stdout.value)).toMatchObject({ operation: "article.apply-confluence-create", success: true, dryRun: true, plan: { planDirectory: "workplace/plan", outputDirectory: "workplace/attempt" } });
   });
 
   it("creates a values-empty .env template only when absent", async () => {

@@ -69,7 +69,8 @@ Update this section while working. Do not rewrite unrelated TODO items.
 - [x] Phase 23.5b-1 / Issue #12: v2 attachment listのpure classifierでremote filename duplicate preflight、exactly-one new ID/filename/media-type read-back、malformed/archived/mismatch/duplicateのfail-closedをfake dataで検証する。HTTP/apply/live uploadは追加していない
 - [x] Phase 23.5b-2a / Issue #12: fake port限定で、page create → exact page read-back → attachment duplicate preflight → one-shot v1 upload → v2 attachment read-back → final page read-backの順序を実装する。create後の失敗はpartial、create結果不明はunresolvedとし、retry/rollbackは行わない。filesystem attempt artifact、public apply/HTTP、live create/uploadは追加していない
 - [x] Phase 23.5b-2b / Issue #12: exact article create plan、元article/attachment source、manifest、image candidate、candidate Storage、transport contract digestをremote前に再検証し、fake port限定のguarded applyでcreated/partial/unresolved attempt artifactをatomicに記録する。task list、HTTP/public catalog/live create/uploadは追加していない
-- [ ] Phase 23.5b-2c / Issue #12: b-2bの検査を保ったまま、CREATE+UPDATE権限・destructive confirmation・reviewed v1 multipart HTTP portをpublic operationへ接続する。live create/uploadは別途、fresh targetと明示承認が必要。詳細は`docs/markdown-article-import-profile.md`を参照する
+- [x] Phase 23.5b-2c / Issue #12: b-2bの再検査とatomic attempt artifactを保ったまま、`article.apply-confluence-create`をpublic catalog/CLI/runtime operationへ接続した。実行にはcall/config双方のCREATE+UPDATEと`--confirm-destructive`を要求し、page create/read-backとv2 attachment read-back、reviewed v1 multipart uploadを一回ずつ実行する。fake transportでmultipart boundary、403 partial/no-retry、dual permissionを検証した。live create/uploadは実行しておらず、fresh targetと明示承認が別途必要である
+- [ ] Phase 23.5b-2d / Issue #12: fresh targetを利用者が別途明示承認した場合に限り、公開article applyをend-to-endで一回characterizeする。task-list/language-codeの境界を広げず、retry・rollback・自動cleanupを追加しない
 
 ### Blockers
 

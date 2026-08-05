@@ -54,7 +54,8 @@ Machine-readable contract schemas are in [`schemas/`](schemas/), including the
 input contracts for `page.prepare-markdown-update`, `page.apply-markdown-update`,
 `page.prepare-markdown-create`, `page.apply-markdown-create`,
 `snapshot.prepare-import`, `snapshot.apply-import`,
-`article.prepare-confluence-create` and its local-only article-create plan,
+`article.prepare-confluence-create`, `article.apply-confluence-create`, and the
+guarded article-create plan,
 `page.inspect-markdown-preservation`, and the v2
 `markdown-page-attributes` sidecar. Minimal
 implementation-independent examples are in

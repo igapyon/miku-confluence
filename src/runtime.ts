@@ -9,11 +9,12 @@ export { prepareMarkdownUpdateFromSnapshot } from "./adapters/filesystem/markdow
 export { inspectMarkdownPreservation } from "./adapters/filesystem/markdown-preservation-inspect.js";
 export { prepareMarkdownCreate } from "./adapters/filesystem/markdown-create-prepare.js";
 export { prepareArticleConfluenceCreate } from "./adapters/filesystem/article-import-prepare.js";
+export { applyInspectedArticleCreate, inspectArticleCreateApply } from "./adapters/filesystem/article-create-apply.js";
 export { applyInspectedMarkdownUpdate, inspectMarkdownUpdateApply } from "./adapters/filesystem/markdown-update-apply.js";
 export { applyInspectedMarkdownCreate, inspectMarkdownCreateApply } from "./adapters/filesystem/markdown-create-apply.js";
 export { applyInspectedSnapshotImport, inspectSnapshotImportApply } from "./adapters/filesystem/snapshot-import-apply.js";
 export { prepareSnapshotImport } from "./adapters/filesystem/snapshot-import-prepare.js";
-export { describeOperation, listOperations, operationNotImplemented, runApplyMarkdownCreateWorkflow, runApplyMarkdownUpdateWorkflow, runApplySnapshotImportWorkflow, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runInspectMarkdownPreservationWorkflow, runPrepareArticleConfluenceCreateWorkflow, runPrepareMarkdownCreateWorkflow, runPrepareMarkdownUpdateWorkflow, runPrepareSnapshotImportWorkflow } from "./product.js";
+export { describeOperation, listOperations, operationNotImplemented, runApplyArticleConfluenceCreateWorkflow, runApplyMarkdownCreateWorkflow, runApplyMarkdownUpdateWorkflow, runApplySnapshotImportWorkflow, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runInspectMarkdownPreservationWorkflow, runPrepareArticleConfluenceCreateWorkflow, runPrepareMarkdownCreateWorkflow, runPrepareMarkdownUpdateWorkflow, runPrepareSnapshotImportWorkflow } from "./product.js";
 export { runApiOperation } from "./product.js";
 export { parseExportSubtreeInput, runExportSubtree } from "./core/workflows/export-subtree.js";
 export { convertStorageToMarkdown } from "./core/markdown/storage-to-markdown.js";
@@ -24,6 +25,7 @@ export { applyMarkdownUpdateDryRun, parseApplyMarkdownUpdateInput } from "./core
 export { applyMarkdownCreateDryRun, parseApplyMarkdownCreateInput } from "./core/workflows/apply-markdown-create.js";
 export { parsePrepareMarkdownCreateInput, prepareMarkdownCreateDryRun } from "./core/workflows/prepare-markdown-create.js";
 export { parsePrepareArticleConfluenceCreateInput, prepareArticleConfluenceCreateDryRun } from "./core/workflows/prepare-article-confluence-create.js";
+export { applyArticleConfluenceCreateDryRun, parseApplyArticleConfluenceCreateInput } from "./core/workflows/apply-article-confluence-create.js";
 export { articleImportProfileVersion, parseArticleImportDocument } from "./core/markdown/article-import-profile.js";
 export { characterizeCodeMacroProbe, codeMacroLanguage, codeMacroProbeSchemaVersion, prepareCodeMacroProbe } from "./core/markdown/code-macro-characterization.js";
 export type { CodeMacroCharacterization, CodeMacroCharacterizationOutcome, CodeMacroProbe } from "./core/markdown/code-macro-characterization.js";
@@ -62,6 +64,7 @@ export type { ApplyMarkdownUpdateInput } from "./core/workflows/apply-markdown-u
 export type { ApplyMarkdownCreateInput } from "./core/workflows/apply-markdown-create.js";
 export type { PrepareMarkdownCreateInput } from "./core/workflows/prepare-markdown-create.js";
 export type { PrepareArticleConfluenceCreateInput } from "./core/workflows/prepare-article-confluence-create.js";
+export type { ApplyArticleConfluenceCreateInput } from "./core/workflows/apply-article-confluence-create.js";
 export type { ArticleContentSegment, ArticleImportDocument, ArticleImportProblem, ArticleImportParseResult, ArticleMarkdownSegment, ArticleTaskList } from "./core/markdown/article-import-profile.js";
 export type { ApplySnapshotImportInput, PrepareSnapshotImportInput } from "./core/workflows/snapshot-import.js";
 export type { NormalizedMarkdownDocument, NormalizedBlock, NormalizedInline, ProfileProblem, ProfileParseResult, StructuralComparison } from "./core/markdown/markdown-storage-profile.js";
