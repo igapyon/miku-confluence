@@ -2,11 +2,12 @@
 
 ## Status
 
-This is the versioned, opt-in design for GitHub Issue #12. Slices 12a–12e.b-2b
-implement the local-only `article.prepare-confluence-create` CLI operation,
-positioned image Storage candidates, a digest-verified fake-port guarded apply
-boundary, and the reviewed attachment-upload request contract. None adds a
-public write route, HTTP transport implementation, or live article apply.
+This is the versioned, opt-in design for GitHub Issue #12. Slices 12a–12e.b-2c
+implement local `article.prepare-confluence-create`, public guarded
+`article.apply-confluence-create`, positioned image Storage candidates,
+digest-verified plan inspection, and the reviewed v1 multipart HTTP boundary.
+The implementation is fake-transport tested only; no live article create or
+upload has been performed.
 
 The existing [`Markdown/Storage Writable Profile v1`](markdown-storage-write-profile.md)
 continues to govern general snapshot-derived Markdown update/create workflows.
@@ -29,10 +30,12 @@ article.prepare-confluence-create
 article.apply-confluence-create
 ```
 
-Preparation is local-only. The internal `article.apply-confluence-create`
-boundary accepts only an injected fake port: it is not listed in the CLI catalog
-or runtime operation registry. It re-validates every planned resource before
-one-shot orchestration; a public operation remains unavailable.
+Preparation is local-only. `article.apply-confluence-create` is a public
+catalog and runtime operation, but its non-dry-run boundary is guarded: it
+requires `CREATE` and `UPDATE` in both the call-level and configured permission
+sets, `--confirm-destructive`, an exact plan digest, and a source article path.
+It re-validates every planned resource before one-shot orchestration. A live
+call still requires a fresh target and explicit human approval.
 
 ## Inputs and canonical artifacts
 
@@ -97,7 +100,7 @@ is a blocking diagnostic; it is never removed or coerced into text.
 | Paragraphs, headings, emphasis, lists, links, tables | Reuse the corresponding verified Markdown/Storage conversion rules where compatible. |
 | Task lists with completion state | Slice 12b accepts a separate top-level group of `- [ ]` / `- [x]` items with non-empty plain-text bodies. It deterministically derives a container ID, task IDs, and task UUIDs from the source digest, and records their candidate digest locally. This tenant-specific evidence does not authorize a general identifier allowlist or any live apply. |
 | Fenced code blocks with a language/info string | A local 12c candidate uses the documented `code` macro, `language` parameter, and plain-text body, with a proposed alias map. It remains blocked for article conversion until a separately approved scratch-page probe verifies this tenant's accepted Storage spelling and comparison outcome. |
-| Relative images | Slices 12d/12e.a/12e.b-2b accept only a standalone `![alt](relative/slash/path)` paragraph that resolves to a verified local PNG, JPEG, GIF, or WebP file. They write a digest-bound attachment manifest and positioned Storage candidate. A non-task-list plan is eligible only for the unregistered fake-port guarded boundary; no public or live route exists. |
+| Relative images | Slices 12d/12e.a/12e.b-2c accept only a standalone `![alt](relative/slash/path)` paragraph that resolves to a verified local PNG, JPEG, GIF, or WebP file. They write a digest-bound attachment manifest and positioned Storage candidate. A non-task-list plan is eligible for public guarded apply; a live call still requires a fresh target and explicit human approval. |
 | Inline code and literal square brackets in `title` | Parsed as YAML scalar text and retained literally for the eventual page-title request; they have no Markdown-inline semantics in a title. |
 | Raw HTML | Blocked. It is not treated as Storage XML or passed through. |
 | HTTPS autolinks | Blocked in slice 12a. A future compatible slice may normalize them to the reviewed external-link representation; other schemes, email autolinks, and malformed forms remain blocked. |
@@ -126,14 +129,14 @@ endpoint as `POST /wiki/rest/api/content/{pageId}/child/attachment` with
 `X-Atlassian-Token: nocheck`.
 
 The request primitive contains only the `file` and `minorEdit=false` form parts;
-it requires product-level `UPDATE` permission, rejects a source digest mismatch,
-and does not set a multipart boundary manually. It is not a catalog operation and
-cannot send traffic by itself. The unregistered guarded boundary first
-re-validates the plan/source/manifest/contract artifacts, then re-reads v2 page
-attachments and rejects an existing filename, issues exactly one request per
-attachment, retains an atomic partial-attempt artifact after a mutation, and
-verifies the new attachment ID, filename, and media type with v2 read-back. It
-never retries or rolls back automatically. The endpoint and anti-XSRF header are from the
+the public workflow requires `UPDATE` alongside `CREATE`, rejects a source digest
+mismatch, and does not set a multipart boundary manually. The primitive is not a
+catalog operation by itself. The guarded workflow first re-validates the
+plan/source/manifest/contract artifacts, then re-reads only current v2 page
+attachments and rejects an existing filename, issues exactly one request per attachment, retains
+an atomic partial-attempt artifact after a mutation, and verifies the new
+attachment ID, filename, and media type with v2 read-back. It never retries or
+rolls back automatically. The endpoint and anti-XSRF header are from the
 [official attachment API reference](https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-content---attachments/); the
 [official v2 attachment reference](https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-attachment/)
 establishes the available read-back surface.
@@ -153,18 +156,21 @@ fragment. The plan records only the filename, normalized path, source location,
 and reference digest in `image-candidates.json`; it never records bytes there.
 Inline, list-item, table-cell, and fenced-code image syntax remains unsupported
 and blocks preparation. The final candidate Storage is reviewable. With no task
-list, 12e.b-2b may use it only through the unregistered fake-port boundary; it
-does not establish a public write route.
+list, 12e.b-2c may use it through public guarded apply after all permission,
+confirmation, digest, and source checks succeed.
 
 ## Apply boundary
 
-The implemented unregistered boundary requires an exact reviewed plan digest and
-the plan's CREATE+UPDATE/confirmation contract. It has no configuration lookup
-or HTTP implementation; tests provide the port. A page create and its attachment
-uploads are not globally atomic, so every failure after a completed remote
-mutation is `partial` or `unresolved`; the tool neither retries nor rolls back
-automatically. It records created page/attachment IDs and re-reads the page body,
-title, and each attachment before reporting success.
+The implemented public boundary requires an exact reviewed plan digest, original
+article source re-check, `CREATE+UPDATE` in both permission sets, and destructive
+confirmation. It uses v2 for page create/read-back and attachment read-back, and
+the reviewed v1 multipart endpoint for attachment creation. A page create and
+its attachment uploads are not globally atomic, so every failure after a completed
+remote mutation is `partial` or `unresolved`; the tool neither retries nor rolls
+back automatically. It records created page/attachment IDs and re-reads the page
+body, title, and each attachment before reporting success. Plans prepared before
+this public safety surface must be prepared again; their digest binds the former
+surface and is intentionally rejected.
 
 The profile must keep new-page create and existing-page update separate. An
 update requires a distinct base-page/version/digest comparison and is not
@@ -219,11 +225,14 @@ enabled merely because article create exists.
    partial, and unresolved outcomes, and invokes 12e.b-2a only through an
    injected fake port. Task lists remain blocked. No HTTP, public catalog route,
    configuration lookup, or live create/upload is added.
-9. **12e.b-2c — public boundary (pending):** separately design and implement
-   the CREATE+UPDATE permission/confirmation gate and reviewed v1 multipart HTTP
-   port. This must retain the b-2b checks and requires fresh explicit approval
-   before any live target is used.
+9. **12e.b-2c — public boundary (implemented, fake-transport tested):** retain
+   b-2b inspection and atomic attempt artifacts while adding a catalog/runtime
+   route, dual CREATE+UPDATE permission checks, destructive confirmation, and
+   one-shot reviewed v1 multipart HTTP upload. The transport uses no automatic
+   retry or redirect and leaves the multipart boundary to `FormData`. No live
+   target has been used; each live invocation requires a fresh target and
+   explicit human approval.
 
-The ready next implementation slice is **12e.b-2c**. It must retain b-2b's exact
-checks and attempt artifacts, and must not be combined with live create/upload
-without a fresh explicit target and approval.
+The next implementation slice is **12e.b-2d**: characterize one separately
+approved fresh live target end-to-end, without widening the task-list or
+language-code boundaries and without automatic cleanup or retry.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://miku-soft.example/miku-confluence/article-create-plan.schema.json",
-  "title": "miku-confluence local article create plan v1",
+  "title": "miku-confluence guarded article create plan v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "profileVersion", "conversionProfileVersion", "source", "target", "assessment", "safety", "artifacts", "planDigest"],
@@ -36,19 +36,43 @@
       "required": ["action", "applyEligible", "blockerCount"],
       "properties": {
         "action": { "enum": ["prepared", "blocked"] },
-        "applyEligible": { "const": false },
+        "applyEligible": { "type": "boolean" },
         "blockerCount": { "type": "integer", "minimum": 0 }
       }
     },
     "safety": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["automaticRetry", "mutation", "requiredPermission"],
       "properties": {
         "automaticRetry": { "const": false },
-        "mutation": { "const": "none" },
-        "requiredPermission": { "const": "READ" }
-      }
+        "automaticRollback": { "const": false },
+        "confirmation": { "const": "plan-digest" },
+        "mutation": { "enum": ["none", "create-with-attachments"] },
+        "requiredPermission": { "const": "READ" },
+        "requiredPermissions": { "const": ["CREATE", "UPDATE"] },
+        "surface": { "const": "public-guarded-http-v1" }
+      },
+      "oneOf": [
+        {
+          "required": ["automaticRetry", "mutation", "requiredPermission"],
+          "properties": {
+            "automaticRetry": { "const": false },
+            "mutation": { "const": "none" },
+            "requiredPermission": { "const": "READ" }
+          }
+        },
+        {
+          "required": ["automaticRetry", "automaticRollback", "confirmation", "mutation", "requiredPermissions", "surface"],
+          "properties": {
+            "automaticRetry": { "const": false },
+            "automaticRollback": { "const": false },
+            "confirmation": { "const": "plan-digest" },
+            "mutation": { "const": "create-with-attachments" },
+            "requiredPermissions": { "const": ["CREATE", "UPDATE"] },
+            "surface": { "const": "public-guarded-http-v1" }
+          }
+        }
+      ]
     },
     "artifacts": {
       "type": "object",
@@ -60,6 +84,8 @@
         "candidateStorage": { "$ref": "#/$defs/artifact" },
         "taskListCandidates": { "$ref": "#/$defs/artifact" },
         "attachmentManifest": { "$ref": "#/$defs/artifact" },
+        "attachmentTransport": { "$ref": "#/$defs/artifact" },
+        "imageCandidates": { "$ref": "#/$defs/artifact" },
         "diagnostics": { "$ref": "#/$defs/artifact" }
       }
     },
@@ -91,8 +117,8 @@
       "then": {
         "properties": {
           "target": { "required": ["title"] },
-          "artifacts": { "required": ["normalizedArticle", "candidateStorage", "taskListCandidates", "attachmentManifest"] },
-          "assessment": { "properties": { "blockerCount": { "const": 0 } } }
+          "artifacts": { "required": ["normalizedArticle", "candidateStorage", "taskListCandidates", "attachmentManifest", "attachmentTransport", "imageCandidates"] },
+          "assessment": { "properties": { "applyEligible": { "const": true }, "blockerCount": { "const": 0 } } }
         }
       }
     },

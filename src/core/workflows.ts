@@ -17,6 +17,21 @@ const limitsSchema = {
 
 export const workflowDefinitions = [
   {
+    name: "article.apply-confluence-create",
+    description: "Create one reviewed Markdown article and its reviewed image attachments after immutable-plan digest confirmation, CREATE+UPDATE authorization, and postcondition re-reads.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["planDirectory", "expectedPlanDigest", "attemptDirectory", "articleMarkdownPath"],
+      properties: {
+        planDirectory: { type: "string", minLength: 1 },
+        expectedPlanDigest: { type: "string", pattern: "^[a-f0-9]{64}$" },
+        attemptDirectory: { type: "string", minLength: 1 },
+        articleMarkdownPath: { type: "string", minLength: 1 },
+      },
+    },
+  },
+  {
     name: "article.prepare-confluence-create",
     description: "Prepare an offline immutable, opt-in Markdown article create plan without contacting Confluence.",
     inputSchema: {

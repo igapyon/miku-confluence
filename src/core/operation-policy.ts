@@ -1,6 +1,14 @@
 import type { OperationPolicy } from "./types.js";
 
 export const operationPolicies: Readonly<Record<string, OperationPolicy>> = {
+  "article.apply-confluence-create": {
+    coverage: "implemented",
+    mutationClass: "create",
+    requiredPermission: "CREATE",
+    requiresConfirmation: true,
+    safeResponseHeaders: [],
+    supportsDryRun: true,
+  },
   "article.prepare-confluence-create": {
     coverage: "implemented",
     mutationClass: "read",

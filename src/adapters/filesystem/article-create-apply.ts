@@ -38,8 +38,8 @@ export interface ArticleCreateApplyInspection {
 
 /**
  * Validate every reviewed artifact and source image before an attempt directory
- * is created. The operation is intentionally unregistered: callers must inject
- * a fake port until a separate public transport/permission boundary is approved.
+ * is created. The public workflow supplies the guarded transport only after its
+ * CREATE+UPDATE and destructive-confirmation checks have passed.
  */
 export async function inspectArticleCreateApply(
   input: ApplyArticleConfluenceCreateInput,
@@ -255,7 +255,7 @@ function eligibleSafety(value: Record<string, unknown>): boolean {
     && value.automaticRollback === false
     && value.confirmation === "plan-digest"
     && value.mutation === "create-with-attachments"
-    && value.surface === "unregistered-fake-port-only"
+    && value.surface === "public-guarded-http-v1"
     && Array.isArray(value.requiredPermissions)
     && value.requiredPermissions.length === 2
     && value.requiredPermissions[0] === "CREATE"
