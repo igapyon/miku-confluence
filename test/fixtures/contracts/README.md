@@ -9,6 +9,12 @@ These fixtures pin public contracts independently from their implementation.
 - `prepare-markdown-update.input.json`: minimal offline Markdown update-prepare input
 - `snapshot/`: one-page complete snapshot with attachments disabled
 - `markdown-update/`: writable-profile eligible-update, no-op, and blocked contracts
+- `presentation-variants-cloud-normalization/`: sanitized submitted and
+  Cloud-normalized Storage fragments for font size, color, alignment, and
+  indentation preservation
+- `storage-coverage-cloud-normalization/`: full submitted and
+  Cloud-normalized Storage bodies covering structural, presentation, list,
+  task, table, link, macro, and quote variants
 
 Future unit and integration tests should consume these files rather than
 duplicating their shapes in test source.

@@ -204,6 +204,22 @@ export interface MarkdownCreateApplyResult {
   readonly requestCount: number;
 }
 
+export interface ArticleCreatePrepareResult {
+  readonly action: "blocked" | "prepared";
+  readonly applyEligible: boolean;
+  readonly outputDirectory: string;
+  readonly planDigest: string;
+  readonly title?: string;
+}
+
+export interface ArticleCreateApplyResult {
+  readonly attemptDirectory: string;
+  readonly outcome: "created" | "partial" | "unresolved";
+  readonly pageId?: string;
+  readonly planDigest: string;
+  readonly requestCount: number;
+}
+
 export interface SnapshotImportPrepareResult {
   readonly action: "blocked" | "create";
   readonly applyEligible: boolean;
@@ -237,7 +253,7 @@ export interface WorkflowExecutionEnvelope {
   readonly kind: "workflow";
   readonly operation: string;
   readonly plan?: WorkflowPlan;
-  readonly result?: ExportSubtreeResult | MarkdownCreateApplyResult | MarkdownCreatePrepareResult | MarkdownExportResult | MarkdownPreservationInspectionResult | MarkdownUpdateApplyResult | MarkdownUpdatePrepareResult | SnapshotImportApplyResult | SnapshotImportPrepareResult;
+  readonly result?: ArticleCreateApplyResult | ArticleCreatePrepareResult | ExportSubtreeResult | MarkdownCreateApplyResult | MarkdownCreatePrepareResult | MarkdownExportResult | MarkdownPreservationInspectionResult | MarkdownUpdateApplyResult | MarkdownUpdatePrepareResult | SnapshotImportApplyResult | SnapshotImportPrepareResult;
   readonly schemaVersion: 1;
   readonly success: boolean;
 }

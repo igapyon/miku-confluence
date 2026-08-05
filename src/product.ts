@@ -11,6 +11,7 @@ import { inspectMarkdownPreservation } from "./adapters/filesystem/markdown-pres
 import { applyInspectedMarkdownUpdate, inspectMarkdownUpdateApply, type MarkdownUpdateApiPort } from "./adapters/filesystem/markdown-update-apply.js";
 import { applyInspectedMarkdownCreate, inspectMarkdownCreateApply, type MarkdownCreateApiPort } from "./adapters/filesystem/markdown-create-apply.js";
 import { prepareMarkdownCreate } from "./adapters/filesystem/markdown-create-prepare.js";
+import { prepareArticleConfluenceCreate } from "./adapters/filesystem/article-import-prepare.js";
 import { applyInspectedSnapshotImport, inspectSnapshotImportApply, type SnapshotImportApiPort } from "./adapters/filesystem/snapshot-import-apply.js";
 import { prepareSnapshotImport } from "./adapters/filesystem/snapshot-import-prepare.js";
 import { confluenceV2OpenApiSource } from "./generated/confluence-v2-operations.js";
@@ -24,6 +25,7 @@ import { inspectMarkdownPreservationDryRun, inspectMarkdownPreservationFailure, 
 import { applyMarkdownUpdateDryRun, applyMarkdownUpdateFailure, parseApplyMarkdownUpdateInput } from "./core/workflows/apply-markdown-update.js";
 import { applyMarkdownCreateDryRun, applyMarkdownCreateFailure, parseApplyMarkdownCreateInput } from "./core/workflows/apply-markdown-create.js";
 import { parsePrepareMarkdownCreateInput, prepareMarkdownCreateDryRun, prepareMarkdownCreateFailure } from "./core/workflows/prepare-markdown-create.js";
+import { parsePrepareArticleConfluenceCreateInput, prepareArticleConfluenceCreateDryRun, prepareArticleConfluenceCreateFailure } from "./core/workflows/prepare-article-confluence-create.js";
 import { applySnapshotImportDryRun, parseApplySnapshotImportInput, parsePrepareSnapshotImportInput, prepareSnapshotImportDryRun, snapshotImportFailure } from "./core/workflows/snapshot-import.js";
 import type { ConfluenceAccessContext, ConfluenceEnvironment } from "./adapters/confluence-v2/access-context.js";
 import type { ApiExecutionEnvelope, CatalogEntry, OperationFailureEnvelope, Permission, WorkflowExecutionEnvelope } from "./core/types.js";
@@ -286,6 +288,22 @@ export interface RunPrepareMarkdownCreateOptions {
   readonly callPermissions: ReadonlySet<Permission>;
   readonly dryRun: boolean;
   readonly input: unknown;
+}
+
+export interface RunPrepareArticleConfluenceCreateOptions {
+  readonly callPermissions: ReadonlySet<Permission>;
+  readonly dryRun: boolean;
+  readonly input: unknown;
+}
+
+export async function runPrepareArticleConfluenceCreateWorkflow(options: RunPrepareArticleConfluenceCreateOptions): Promise<WorkflowExecutionEnvelope> {
+  const parsed = parsePrepareArticleConfluenceCreateInput(options.input);
+  if (parsed.ok === false) return prepareArticleConfluenceCreateFailure([parsed.diagnostic]);
+  if (!options.callPermissions.has("READ")) {
+    return prepareArticleConfluenceCreateFailure([{ severity: "error", code: "PERMISSION_REQUIRED", message: "The call-level permission set does not allow this operation.", operation: "article.prepare-confluence-create" }]);
+  }
+  if (options.dryRun) return prepareArticleConfluenceCreateDryRun(parsed.value);
+  return prepareArticleConfluenceCreate(parsed.value);
 }
 
 export async function runPrepareMarkdownCreateWorkflow(options: RunPrepareMarkdownCreateOptions): Promise<WorkflowExecutionEnvelope> {

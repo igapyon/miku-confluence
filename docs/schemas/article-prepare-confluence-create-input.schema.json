@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/article-prepare-confluence-create-input.schema.json",
+  "title": "article.prepare-confluence-create input v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spaceId", "parentPageId", "articleMarkdownPath", "outputDirectory"],
+  "properties": {
+    "spaceId": { "type": "string", "pattern": "^[0-9]+$" },
+    "parentPageId": { "type": "string", "pattern": "^[0-9]+$" },
+    "articleMarkdownPath": { "type": "string", "minLength": 1 },
+    "outputDirectory": { "type": "string", "minLength": 1 },
+    "expectedArticleMarkdownSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

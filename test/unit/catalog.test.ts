@@ -32,6 +32,7 @@ describe("operation catalog", () => {
       "api.v2.getSpaceLabels",
       "api.v2.getSpaces",
       "api.v2.updatePage",
+      "article.prepare-confluence-create",
       "page.apply-markdown-create",
       "page.apply-markdown-update",
       "page.export-subtree",
@@ -44,6 +45,12 @@ describe("operation catalog", () => {
     ]);
     expect(result.operations.filter((entry) => entry.kind === "api" && entry.name !== "api.v2.getChildPages").every((entry) => entry.executable)).toBe(true);
     expect(result.operations.find((entry) => entry.name === "page.export-subtree")?.executable).toBe(true);
+    expect(result.operations.find((entry) => entry.name === "article.prepare-confluence-create")).toMatchObject({
+      executable: true,
+      mutationClass: "read",
+      requiredPermission: "READ",
+      requiresConfirmation: false,
+    });
     expect(result.operations.find((entry) => entry.name === "page.prepare-markdown-update")?.executable).toBe(true);
     expect(result.operations.find((entry) => entry.name === "page.inspect-markdown-preservation")).toMatchObject({
       executable: true,

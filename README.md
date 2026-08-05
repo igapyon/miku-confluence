@@ -36,6 +36,14 @@ confirmationを備えたAPI v2忠実操作 `api.v2.updatePage`、およびimmuta
 再検証して再取得・PUT・postconditionを扱う `page.apply-markdown-update` を実装済みです。
 さらに `api.v2.createPage`、local-onlyの `page.prepare-markdown-create`、immutable planを
 検証してPOST・再取得・postconditionを扱う `page.apply-markdown-create` を実装済みです。
+Issue #12の最初のsliceとして、versioned opt-in profileによるlocal-only
+`article.prepare-confluence-create` を追加しました。これはYAML front matterの`title`と
+対応範囲のMarkdownからimmutable article create planを生成しますが、apply、画像upload、
+language付きcode blockはまだ行いません。相対PNG/JPEG/GIF/WebP画像は安全な
+digest-bound manifest、未公開のmultipart request contract、位置を保つStorage candidateへ
+記録したうえでblockします。
+separate top-levelのplain-text task listは
+tenant限定の実証に基づくローカル候補としてのみ生成します。
 
 ```text
 npm install
@@ -54,7 +62,8 @@ metadataコマンドと `--dry-run` はcredential、Confluence接続、filesyste
 書込みを必要としません。初期20 API v2 read-only operation、`page.export-subtree`、
 `snapshot.export-markdown`、`page.prepare-markdown-update`、`page.apply-markdown-update`、
 `page.prepare-markdown-create`、`page.apply-markdown-create`、`api.v2.updatePage`、`api.v2.createPage` は
-`implemented` として `call` 可能です。`api.v2.updatePage` の通常実行には、環境と
+`implemented` として `call` 可能です。加えてarticle profileのlocal-only
+`article.prepare-confluence-create`も `implemented` として `call` 可能です。`api.v2.updatePage` の通常実行には、環境と
 `--allow` の両方で `UPDATE`、`api.v2.createPage` の通常実行には両方で `CREATE`、
 いずれも `--confirm-destructive` が必要です。snapshotは
 `pages/<pageId>/` と `tree.json` に保存され、既存の出力先は上書きしません。

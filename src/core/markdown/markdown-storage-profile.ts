@@ -197,8 +197,11 @@ export function normalizedDigest(document: NormalizedMarkdownDocument): string {
   return sha256(canonicalJson(document));
 }
 
-export function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
+export function sha256(value: string | Uint8Array): string {
+  const hash = createHash("sha256");
+  if (typeof value === "string") hash.update(value, "utf8");
+  else hash.update(value);
+  return hash.digest("hex");
 }
 
 export function canonicalJson(value: unknown): string {

@@ -1,0 +1,174 @@
+<ac:structured-macro ac:name="info" ac:schema-version="1" ac:macro-id="3872cf44-3674-432e-8551-d05f3da33bba"><ac:rich-text-body>
+    <p>このページは、Confluence Cloud の Storage 形式で使用する代表的な本文要素・属性を、カテゴリ別に確認するためのテストページです。</p>
+    <p>Markdown で直接表現できない要素も含め、取得、保持、編集、再適用時の確認に使用します。</p>
+  </ac:rich-text-body></ac:structured-macro>
+<h1>1. 見出しと段落</h1>
+<h1>見出しレベル1</h1>
+<h2>見出しレベル2</h2>
+<h3>見出しレベル3</h3>
+<h4>見出しレベル4</h4>
+<h5>見出しレベル5</h5>
+<h6>見出しレベル6</h6>
+<p>通常の段落です。</p>
+<p>段落内の1行目<br />段落内の2行目です。</p>
+<p />
+<hr />
+<pre>整形済みテキスト
+  インデントを保持する行
+    さらに深い行</pre>
+<h1>2. インライン文字表現</h1>
+<p><strong>太字</strong></p>
+<p><em>斜体</em></p>
+<p><u>下線</u></p>
+<p><del>取消線</del></p>
+<p><code>インラインコード</code></p>
+<p>H<sub>2</sub>O と x<sup>2</sup></p>
+<p><strong><em>太字と斜体の組み合わせ</em></strong></p>
+<p>通常文字、<strong>太字</strong>、<em>斜体</em>、<code>コード</code>を同じ段落に配置します。</p>
+<h1>3. 文字サイズ・色・配置</h1>
+<h2>3.1 文字サイズ</h2>
+<p>標準サイズ（属性なし）</p>
+<p data-font-size="small"><code>data-font-size=&quot;small&quot;</code>: 小さい文字</p>
+<p><code>data-font-size=&quot;large&quot;</code>: 大きい文字（サーバー正規化確認用）</p>
+<p><small><code>small</code>要素による小さい文字</small></p>
+<p><big><code>big</code>要素による大きい文字</big></p>
+<p><span style="font-size: 10.0px;"><code>10px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 12.0px;"><code>12px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 14.0px;"><code>14px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 18.0px;"><code>18px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 24.0px;"><code>24px</code>: フォントサイズ</span></p>
+<p><span style="font-size: 32.0px;"><code>32px</code>: フォントサイズ</span></p>
+<h2>3.2 文字色</h2>
+<p><code>rgb(23,43,77)</code>: <span style="color: rgb(23,43,77);">濃いグレー</span></p>
+<p><code>rgb(107,119,140)</code>: <span style="color: rgb(107,119,140);">グレー</span></p>
+<p><code>rgb(255,86,48)</code>: <span style="color: rgb(255,86,48);">赤</span></p>
+<p><code>rgb(255,171,0)</code>: <span style="color: rgb(255,171,0);">黄</span></p>
+<p><code>rgb(54,179,126)</code>: <span style="color: rgb(54,179,126);">緑</span></p>
+<p><code>rgb(0,184,217)</code>: <span style="color: rgb(0,184,217);">青緑</span></p>
+<p><code>rgb(76,154,255)</code>: <span style="color: rgb(76,154,255);">青</span></p>
+<p><code>rgb(101,84,192)</code>: <span style="color: rgb(101,84,192);">紫</span></p>
+<p><code>rgb(227,73,53)</code>: <span style="color: rgb(227,73,53);">マゼンタ系</span></p>
+<h2>3.3 背景色</h2>
+<p><code>rgb(235,236,240)</code>: <span style="background-color: rgb(235,236,240);">グレー背景</span></p>
+<p><code>rgb(255,235,230)</code>: <span style="background-color: rgb(255,235,230);">赤背景</span></p>
+<p><code>rgb(255,250,230)</code>: <span style="background-color: rgb(255,250,230);">黄背景</span></p>
+<p><code>rgb(227,252,239)</code>: <span style="background-color: rgb(227,252,239);">緑背景</span></p>
+<p><code>rgb(222,235,255)</code>: <span style="background-color: rgb(222,235,255);">青背景</span></p>
+<p><code>rgb(234,230,255)</code>: <span style="background-color: rgb(234,230,255);">紫背景</span></p>
+<p><code>rgb(253,208,236)</code>: <span style="background-color: rgb(253,208,236);">マゼンタ背景</span></p>
+<h2>3.4 文字色と背景色の組み合わせ</h2>
+<p><span style="color: rgb(255,86,48);background-color: rgb(255,235,230);">赤文字と赤背景</span></p>
+<p><span style="color: rgb(0,102,68);background-color: rgb(227,252,239);">緑文字と緑背景</span></p>
+<p><span style="color: rgb(7,71,166);background-color: rgb(222,235,255);">青文字と青背景</span></p>
+<p><span style="color: rgb(64,50,148);background-color: rgb(234,230,255);">紫文字と紫背景</span></p>
+<h2>3.5 段落配置</h2>
+<p style="text-align: left;">左寄せ（明示）</p>
+<p style="text-align: center;">中央寄せ</p>
+<p style="text-align: right;">右寄せ</p>
+<p style="text-align: justify;">均等配置の確認用テキストです。十分な長さを持つ段落として、Confluence Cloudがjustify指定を保持するか確認します。</p>
+<h2>3.6 インデント</h2>
+<p>インデント0（属性なし）</p>
+<p style="margin-left: 30.0px;">インデント1（30px）</p>
+<p style="margin-left: 60.0px;">インデント2（60px）</p>
+<p style="margin-left: 90.0px;">インデント3（90px）</p>
+<p style="margin-left: 120.0px;">インデント4（120px）</p>
+<p style="margin-left: 60.0px;text-align: center;">インデント2と中央寄せの組み合わせ</p>
+<h1>4. リスト</h1>
+<ul>
+  <li><p>箇条書き1</p></li>
+  <li><p>箇条書き2</p>
+    <ul>
+      <li><p>入れ子の箇条書き2-1</p></li>
+      <li><p>入れ子の箇条書き2-2</p></li>
+    </ul>
+  </li>
+  <li><p>箇条書き3</p></li>
+</ul>
+<ol start="1">
+  <li><p>番号付き1</p></li>
+  <li><p>番号付き2</p>
+    <ol start="1">
+      <li><p>入れ子の番号付き2-1</p></li>
+    </ol>
+  </li>
+  <li><p>番号付き3</p></li>
+</ol>
+<ol start="3">
+  <li><p>開始番号3</p></li>
+  <li><p>開始番号4</p></li>
+</ol>
+<h1>5. タスクリスト</h1>
+<ac:task-list ac:task-list-id="2f35f7cd-cae1-4f0b-9ddb-541526543465">
+  <ac:task>
+    <ac:task-id>1</ac:task-id>
+    <ac:task-uuid>0e699fdd-7db2-431f-b85c-07f4f70d5e7a</ac:task-uuid>
+    <ac:task-status>incomplete</ac:task-status>
+    <ac:task-body><span class="placeholder-inline-tasks">未完了タスク</span></ac:task-body>
+  </ac:task>
+  <ac:task>
+    <ac:task-id>2</ac:task-id>
+    <ac:task-uuid>37fce6a4-beeb-4375-88a0-7244d4cc10bc</ac:task-uuid>
+    <ac:task-status>complete</ac:task-status>
+    <ac:task-body><span class="placeholder-inline-tasks">完了タスク</span></ac:task-body>
+  </ac:task>
+</ac:task-list>
+<h1>6. 表</h1>
+<table data-table-width="760" data-layout="default">
+  <tbody>
+    <tr>
+      <th><p><strong>見出し1</strong></p></th>
+      <th><p><strong>見出し2</strong></p></th>
+      <th><p><strong>見出し3</strong></p></th>
+    </tr>
+    <tr>
+      <td><p>1行1列</p></td>
+      <td><p>1行2列</p></td>
+      <td><p>1行3列</p></td>
+    </tr>
+    <tr>
+      <td><p>2行1列</p></td>
+      <td><p>2行2列</p></td>
+      <td><p>2行3列</p></td>
+    </tr>
+  </tbody>
+</table>
+<p>セル結合を含む表:</p>
+<table data-table-width="760" data-layout="default">
+  <tbody>
+    <tr>
+      <th colspan="2"><p><strong>2列結合見出し</strong></p></th>
+      <th><p><strong>通常見出し</strong></p></th>
+    </tr>
+    <tr>
+      <td rowspan="2"><p>2行結合セル</p></td>
+      <td><p>1行目</p></td>
+      <td><p>A</p></td>
+    </tr>
+    <tr>
+      <td><p>2行目</p></td>
+      <td><p>B</p></td>
+    </tr>
+  </tbody>
+</table>
+<h1>7. リンク</h1>
+<p><a href="https://example.org/" data-card-appearance="inline">外部リンク</a></p>
+<p><ac:link><ri:page ri:content-title="概要" ri:version-at-save="1" /><ac:plain-text-link-body><![CDATA[Confluence内の「概要」ページ]]></ac:plain-text-link-body></ac:link></p>
+<h1>8. マクロ</h1>
+<h2>8.1 インライン status</h2>
+<p><code>Blue</code>: <ac:structured-macro ac:name="status" ac:schema-version="1" ac:macro-id="a7a3c1c3-e4aa-49aa-a3f4-597e09474cad"><ac:parameter ac:name="colour">Blue</ac:parameter><ac:parameter ac:name="title">確認中</ac:parameter></ac:structured-macro></p>
+<p><code>Green</code>: <ac:structured-macro ac:name="status" ac:schema-version="1" ac:macro-id="e7df1092-eef3-4b39-acd2-3a445f1abeaf"><ac:parameter ac:name="colour">Green</ac:parameter><ac:parameter ac:name="title">完了</ac:parameter></ac:structured-macro></p>
+<p><code>Yellow</code>: <ac:structured-macro ac:name="status" ac:schema-version="1" ac:macro-id="740603d2-dd37-4929-9164-07184379ed63"><ac:parameter ac:name="colour">Yellow</ac:parameter><ac:parameter ac:name="title">要確認</ac:parameter></ac:structured-macro></p>
+<p><code>Red</code>: <ac:structured-macro ac:name="status" ac:schema-version="1" ac:macro-id="97c1de57-2fcd-465a-956f-9aca6bc61fe0"><ac:parameter ac:name="colour">Red</ac:parameter><ac:parameter ac:name="title">注意</ac:parameter></ac:structured-macro></p>
+<p><code>Grey</code>: <ac:structured-macro ac:name="status" ac:schema-version="1" ac:macro-id="32e8c9de-ea9e-4ff0-906e-500cb766a0dd"><ac:parameter ac:name="colour">Grey</ac:parameter><ac:parameter ac:name="title">保留</ac:parameter></ac:structured-macro></p>
+<h2>8.2 パネル</h2>
+<ac:structured-macro ac:name="info" ac:schema-version="1" ac:macro-id="75c1bb13-af13-4a5b-a534-f6f580bea156"><ac:rich-text-body><p><strong>情報</strong>: 情報パネルの本文です。</p></ac:rich-text-body></ac:structured-macro>
+<ac:structured-macro ac:name="note" ac:schema-version="1" ac:macro-id="b6c6aa3d-e752-4a80-9a67-618aba57c5a5"><ac:rich-text-body><p><strong>注記</strong>: 補足として残す内容です。</p></ac:rich-text-body></ac:structured-macro>
+<ac:structured-macro ac:name="warning" ac:schema-version="1" ac:macro-id="b994b43c-2e11-4ed1-a5d6-a43b3aa129f3"><ac:rich-text-body><p><strong>警告</strong>: 操作前に確認する内容です。</p></ac:rich-text-body></ac:structured-macro>
+<ac:structured-macro ac:name="tip" ac:schema-version="1" ac:macro-id="76ff21f7-5f52-42ed-a974-b844fb51f5a4"><ac:rich-text-body><p><strong>ヒント</strong>: 効率よく進めるための内容です。</p></ac:rich-text-body></ac:structured-macro>
+<h1>9. 引用</h1>
+<blockquote>
+  <p>引用の1段落目です。</p>
+  <p>引用の2段落目です。</p>
+</blockquote>
+<h1>10. 今回の対象外</h1>
+<p>添付ファイル、添付画像、外部画像、ページレイアウト、テンプレート変数、第三者アプリのマクロは、外部資源または別の実行コンテキストが必要なため、このページ単体の確認対象には含めません。</p>

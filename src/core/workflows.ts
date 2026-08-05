@@ -17,6 +17,22 @@ const limitsSchema = {
 
 export const workflowDefinitions = [
   {
+    name: "article.prepare-confluence-create",
+    description: "Prepare an offline immutable, opt-in Markdown article create plan without contacting Confluence.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["spaceId", "parentPageId", "articleMarkdownPath", "outputDirectory"],
+      properties: {
+        spaceId: { type: "string", pattern: "^[0-9]+$" },
+        parentPageId: { type: "string", pattern: "^[0-9]+$" },
+        articleMarkdownPath: { type: "string", minLength: 1 },
+        outputDirectory: { type: "string", minLength: 1 },
+        expectedArticleMarkdownSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+      },
+    },
+  },
+  {
     name: "snapshot.apply-import",
     description: "Create a reviewed complete Storage snapshot subtree after digest confirmation and per-page postcondition re-reads.",
     inputSchema: {

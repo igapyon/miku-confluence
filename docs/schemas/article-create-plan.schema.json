@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miku-soft.example/miku-confluence/article-create-plan.schema.json",
+  "title": "miku-confluence local article create plan v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profileVersion", "conversionProfileVersion", "source", "target", "assessment", "safety", "artifacts", "planDigest"],
+  "properties": {
+    "schemaVersion": { "const": "miku-confluence.article-create-plan/v1" },
+    "profileVersion": { "const": "miku-confluence.markdown-article-import/v1" },
+    "conversionProfileVersion": { "const": "miku-confluence.markdown-storage-profile/v1" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["articleSha256", "openApiSha256"],
+      "properties": {
+        "articleSha256": { "$ref": "#/$defs/digest" },
+        "metadata": { "type": "object", "additionalProperties": { "type": "string" } },
+        "openApiSha256": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spaceId", "parentPageId", "status"],
+      "properties": {
+        "spaceId": { "type": "string", "pattern": "^[0-9]+$" },
+        "parentPageId": { "type": "string", "pattern": "^[0-9]+$" },
+        "status": { "const": "current" },
+        "title": { "type": "string", "minLength": 1 }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "applyEligible", "blockerCount"],
+      "properties": {
+        "action": { "enum": ["prepared", "blocked"] },
+        "applyEligible": { "const": false },
+        "blockerCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["automaticRetry", "mutation", "requiredPermission"],
+      "properties": {
+        "automaticRetry": { "const": false },
+        "mutation": { "const": "none" },
+        "requiredPermission": { "const": "READ" }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["article", "diagnostics"],
+      "properties": {
+        "article": { "$ref": "#/$defs/artifact" },
+        "normalizedArticle": { "$ref": "#/$defs/artifact" },
+        "candidateStorage": { "$ref": "#/$defs/artifact" },
+        "taskListCandidates": { "$ref": "#/$defs/artifact" },
+        "attachmentManifest": { "$ref": "#/$defs/artifact" },
+        "diagnostics": { "$ref": "#/$defs/artifact" }
+      }
+    },
+    "planDigest": { "$ref": "#/$defs/planDigest" }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "relativePath": { "type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/-]+$" },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": { "path": { "$ref": "#/$defs/relativePath" }, "sha256": { "$ref": "#/$defs/digest" } }
+    },
+    "planDigest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "canonicalization", "value"],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "canonicalization": { "const": "RFC8785" },
+        "value": { "$ref": "#/$defs/digest" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "assessment": { "properties": { "action": { "const": "prepared" } }, "required": ["action"] } }, "required": ["assessment"] },
+      "then": {
+        "properties": {
+          "target": { "required": ["title"] },
+          "artifacts": { "required": ["normalizedArticle", "candidateStorage", "taskListCandidates", "attachmentManifest"] },
+          "assessment": { "properties": { "blockerCount": { "const": 0 } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "assessment": { "properties": { "action": { "const": "blocked" } }, "required": ["action"] } }, "required": ["assessment"] },
+      "then": {
+        "properties": {
+          "target": { "not": { "required": ["title"] } },
+          "artifacts": {
+            "not": {
+              "anyOf": [
+                { "required": ["normalizedArticle"] },
+                { "required": ["candidateStorage"] },
+                { "required": ["taskListCandidates"] },
+                { "required": ["attachmentManifest"] }
+              ]
+            }
+          },
+          "assessment": { "properties": { "blockerCount": { "type": "integer", "minimum": 1 } } }
+        }
+      }
+    }
+  ]
+}

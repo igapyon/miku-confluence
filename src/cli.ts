@@ -9,9 +9,9 @@ import { stringifyJson } from "./core/json.js";
 import { parsePermissionSet } from "./core/permissions.js";
 import type { CatalogEntry, Diagnostic, WorkflowExecutionEnvelope } from "./core/types.js";
 import { callHelpText, configHelpText, helpText, operationsHelpText } from "./help.js";
-import { describeOperation, listOperationSummaries, listOperations, operationNotImplemented, runApiOperation, runApplyMarkdownCreateWorkflow, runApplyMarkdownUpdateWorkflow, runApplySnapshotImportWorkflow, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runInspectMarkdownPreservationWorkflow, runPrepareMarkdownCreateWorkflow, runPrepareMarkdownUpdateWorkflow, runPrepareSnapshotImportWorkflow } from "./product.js";
+import { describeOperation, listOperationSummaries, listOperations, operationNotImplemented, runApiOperation, runApplyMarkdownCreateWorkflow, runApplyMarkdownUpdateWorkflow, runApplySnapshotImportWorkflow, runExportMarkdownWorkflow, runExportSubtreeWorkflow, runInspectMarkdownPreservationWorkflow, runPrepareArticleConfluenceCreateWorkflow, runPrepareMarkdownCreateWorkflow, runPrepareMarkdownUpdateWorkflow, runPrepareSnapshotImportWorkflow } from "./product.js";
 
-const packageVersion = "0.4.0";
+const packageVersion = "0.4.1";
 
 type Readable = NodeJS.ReadableStream;
 type Writable = Pick<NodeJS.WriteStream, "write">;
@@ -194,6 +194,9 @@ async function runWorkflow(
     }
     if (name === "page.prepare-markdown-create") {
       return runPrepareMarkdownCreateWorkflow({ input, dryRun: options.dryRun, callPermissions });
+    }
+    if (name === "article.prepare-confluence-create") {
+      return runPrepareArticleConfluenceCreateWorkflow({ input, dryRun: options.dryRun, callPermissions });
     }
     if (name === "page.apply-markdown-update") {
       return runApplyMarkdownUpdateWorkflow({

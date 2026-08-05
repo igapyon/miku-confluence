@@ -56,6 +56,9 @@ if (!output.operations.some((operation) => operation.name === "page.prepare-mark
 if (!output.operations.some((operation) => operation.name === "page.apply-markdown-create" && operation.executable === true && operation.requiredPermission === "CREATE")) {
   throw new Error("CLI smoke did not expose the guarded Markdown create workflow.");
 }
+if (!output.operations.some((operation) => operation.name === "article.prepare-confluence-create" && operation.executable === true && operation.requiredPermission === "READ")) {
+  throw new Error("CLI smoke did not expose the local article create prepare workflow.");
+}
 if (!output.operations.some((operation) => operation.name === "snapshot.export-markdown" && operation.executable === true)) {
   throw new Error("CLI smoke did not expose the Markdown export workflow.");
 }
@@ -154,6 +157,11 @@ if (prepareCreateDryRun.success !== true || prepareCreateDryRun.dryRun !== true 
 const applyCreateDryRun = JSON.parse(run(["call", "page.apply-markdown-create", "--allow", "CREATE", "--dry-run"], '{"planDirectory":"workplace/smoke-create-plan","expectedPlanDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attemptDirectory":"workplace/smoke-create-attempt"}').stdout);
 if (applyCreateDryRun.success !== true || applyCreateDryRun.dryRun !== true || applyCreateDryRun.plan?.outputDirectory !== "workplace/smoke-create-attempt") {
   throw new Error("CLI bundle Markdown create apply workflow dry-run contract failed.");
+}
+
+const articlePrepareDryRun = JSON.parse(run(["call", "article.prepare-confluence-create", "--allow", "READ", "--dry-run"], '{"spaceId":"456","parentPageId":"100","articleMarkdownPath":"workplace/article.md","outputDirectory":"workplace/smoke-article-plan"}').stdout);
+if (articlePrepareDryRun.success !== true || articlePrepareDryRun.dryRun !== true || articlePrepareDryRun.plan?.outputDirectory !== "workplace/smoke-article-plan") {
+  throw new Error("CLI bundle article create prepare workflow dry-run contract failed.");
 }
 
 const markdownDryRun = JSON.parse(run(["call", "snapshot.export-markdown", "--dry-run"], '{"inputDirectory":"workplace/smoke-export","outputDirectory":"workplace/smoke-markdown"}').stdout);

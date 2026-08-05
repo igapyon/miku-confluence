@@ -21,13 +21,13 @@ export class AtomicArtifactWriter {
     return new AtomicArtifactWriter(plan.finalDirectory, stagingDirectory);
   }
 
-  async writeArtifact(path: string, value: string): Promise<ArtifactReference> {
-    await this.writeText(path, value);
+  async writeArtifact(path: string, value: string | Uint8Array): Promise<ArtifactReference> {
+    await this.writeValue(path, value);
     return { path, sha256: sha256(value) };
   }
 
   async writeJson(path: string, value: unknown): Promise<void> {
-    await this.writeText(path, `${stringifyJson(value)}\n`);
+    await this.writeValue(path, `${stringifyJson(value)}\n`);
   }
 
   async finalize(): Promise<void> {
@@ -44,12 +44,12 @@ export class AtomicArtifactWriter {
     await rm(this.stagingDirectory, { recursive: true, force: true });
   }
 
-  private async writeText(path: string, value: string): Promise<void> {
+  private async writeValue(path: string, value: string | Uint8Array): Promise<void> {
     const target = resolve(this.stagingDirectory, path);
     const boundary = `${this.stagingDirectory}${sep}`;
     if (!target.startsWith(boundary)) throw new Error("artifact path must stay inside the staging directory");
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, value, "utf8");
+    await writeFile(target, value, typeof value === "string" ? "utf8" : undefined);
   }
 }
 
